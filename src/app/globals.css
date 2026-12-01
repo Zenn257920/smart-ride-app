@@ -89,3 +89,20 @@ html[data-theme="dark"] body {
 .leaflet-control-attribution {
   font-size: 10px;
 }
+
+@keyframes splash-progress-fill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+.splash-progress {
+  width: 0%;
+  animation: splash-progress-fill 1.5s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-progress {
+    animation-duration: 1.5s;
+  }
+}
+
