@@ -12,7 +12,14 @@ export const auth = betterAuth({
   // (expense tracker lesson, 2026-12-01: the new subdomain wasn't
   // trusted, so forgot-password failed live until trustedOrigins
   // was added).
-  trustedOrigins: ["https://smart-ride-app-eight.vercel.app"],
+  trustedOrigins: [
+    "https://smart-ride-app-eight.vercel.app",
+    // Local dev: the forgot-password page sends
+    // redirectTo http://localhost:3000/reset-password — without this
+    // Better Auth rejects it (same "Invalid redirectURL" class of
+    // failure as the expense-tracker subdomain, 2026-12-01).
+    "http://localhost:3000",
+  ],
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 6,
