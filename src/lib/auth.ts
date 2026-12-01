@@ -14,6 +14,11 @@ export const auth = betterAuth({
   // was added).
   trustedOrigins: [
     "https://smart-ride-app-eight.vercel.app",
+    // Custom subdomain (added 2026-12-01): the app will also live at
+    // shared-ride.kaunghtetzanthar.com — without this, forgot-password
+    // (and any redirectTo from that origin) is rejected, same as the
+    // expense-tracker subdomain lesson.
+    "https://shared-ride.kaunghtetzanthar.com",
     // Local dev: the forgot-password page sends
     // redirectTo http://localhost:3000/reset-password — without this
     // Better Auth rejects it (same "Invalid redirectURL" class of
