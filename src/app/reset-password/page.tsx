@@ -24,8 +24,11 @@ export default function ResetPasswordPage() {
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get("token") ?? "";
-  const linkError = searchParams.get("error");
+  // useSearchParams() can return null (e.g. during static prerender),
+  // so guard both reads — Vercel's build type-check rejects the
+  // unguarded `.get()` calls even though local tsc let them through.
+  const token = searchParams?.get("token") ?? "";
+  const linkError = searchParams?.get("error");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState(
