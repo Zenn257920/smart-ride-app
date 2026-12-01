@@ -69,6 +69,9 @@ export default function LoginPage() {
           <div>
             <label htmlFor="password" className="label">စကားဝှက်</label>
             <input id="password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="သင့်စကားဝှက်" required />
+            <p className="mt-2 text-right text-sm">
+              <Link href="/forgot-password" className="font-medium text-forest underline dark:text-mint">စကားဝှက် မေ့သွားလား?</Link>
+            </p>
           </div>
           {error ? <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
           <button type="submit" disabled={loading} className="btn-primary w-full">{loading ? "ဝင်ရောက်နေသည်…" : "အကောင့်ဝင်မယ်"}</button>

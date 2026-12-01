@@ -124,3 +124,54 @@ export async function sendSignupOtpEmail(
     html: mail.html,
   });
 }
+
+/**
+ * Burmese-first password-reset email, SharedRide brand. The reset
+ * link is the most prominent thing in the message; it expires in
+ * 1 hour (Better Auth's default resetPasswordTokenExpiresIn) and the
+ * "ignore this if it wasn't you" note is in both text and HTML.
+ */
+export function buildResetPasswordEmail(email: string, url: string): OtpEmail {
+  const subject = "SharedRide စကားဝှက် ပြန်လည်သတ်မှတ်ရန်";
+  const text =
+    `မင်္ဂလာပါ!\n\n` +
+    `သင့် SharedRide စကားဝှက်ကို ပြန်လည်သတ်မှတ်ဖို့ တောင်းဆိုထားပါတယ်။ အောက်ပါ လင့်ခ်ကို ဖွင့်ပြီး စကားဝှက်အသစ် ရွေးပါ — ဒီလင့်ခ်ဟာ ၁ နာရီအတွင်းသာ အကျုံးဝင်ပါတယ်။\n\n` +
+    `${url}\n\n` +
+    `သင်ကိုယ်တိုင် မတောင်းဆိုခဲ့ဘူးဆိုရင် ဒီအီးမေးလ်ကို လျစ်လျူရှုလိုက်ပါ။\n\n` +
+    `— SharedRide (Innovix SharedRide Myanmar)`;
+  const html = `<!doctype html>
+<html lang="my"><body style="margin:0;padding:0;background:#ffffff;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1E4927;">
+<div style="max-width:480px;margin:0 auto;padding:32px 24px;">
+<div style="font-size:22px;font-weight:700;color:#1E4927;">SharedRide</div>
+<p style="font-size:15px;line-height:1.6;margin:24px 0 8px;">မင်္ဂလာပါ!</p>
+<p style="font-size:15px;line-height:1.6;margin:0 0 8px;">သင့် SharedRide စကားဝှက်ကို ပြန်လည်သတ်မှတ်ဖို့ တောင်းဆိုထားပါတယ်။ အောက်ပါ လင့်ခ်ကို ဖွင့်ပြီး စကားဝှက်အသစ် ရွေးပါ — ဒီလင့်ခ်ဟာ <strong>၁ နာရီ</strong>အတွင်းသာ အကျုံးဝင်ပါတယ်။</p>
+<div style="text-align:center;margin:24px 0;"><a href="${url}" style="display:inline-block;background:#1E4927;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:12px;padding:14px 24px;">စကားဝှက်အသစ် သတ်မှတ်မယ်</a></div>
+<p style="font-size:13px;line-height:1.6;color:#1E4927;opacity:0.7;margin:16px 0 0;">သင်ကိုယ်တိုင် မတောင်းဆိုခဲ့ဘူးဆိုရင် ဒီအီးမေးလ်ကို လျစ်လျူရှုလိုက်ပါ။</p>
+<p style="font-size:13px;line-height:1.6;color:#1E4927;opacity:0.7;margin:8px 0 0;">— SharedRide (Innovix SharedRide Myanmar)</p>
+</div></body></html>`;
+  return { to: email, subject, text, html };
+}
+
+/**
+ * Send the password-reset email. Called by Better Auth's built-in
+ * reset flow (see auth.ts) with the reset URL it generated.
+ * Same transport rules as the OTP sender: throws
+ * MailNotConfiguredError when the SMTP env vars are missing, and
+ * takes an injectable stub transport in tests.
+ */
+export async function sendResetPasswordEmail(
+  email: string,
+  url: string,
+  transport?: MailTransport,
+): Promise<void> {
+  const mail = buildResetPasswordEmail(email, url);
+  const sender: MailTransport =
+    transport ?? (createGmailTransport() as MailTransport);
+  await sender.sendMail({
+    from: mailUser() ? `"SharedRide" <${mailUser()}>` : "SharedRide",
+    to: mail.to,
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+  });
+}

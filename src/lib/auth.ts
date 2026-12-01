@@ -2,13 +2,26 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { db } from "@/db";
+import { sendResetPasswordEmail } from "./mail";
 import { OTP_EXPIRY_SECONDS, OTP_LENGTH, OTP_MAX_ATTEMPTS } from "./otp";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
+  // The reset link's redirectTo must come from a trusted origin, or
+  // Better Auth rejects the request with "Invalid redirectURL"
+  // (expense tracker lesson, 2026-12-01: the new subdomain wasn't
+  // trusted, so forgot-password failed live until trustedOrigins
+  // was added).
+  trustedOrigins: ["https://smart-ride-app-eight.vercel.app"],
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 6,
+    // Built-in password reset: Better Auth generates the token and the
+    // reset link; we only send the email. The link points at
+    // /reset-password (see the forgot-password page).
+    sendResetPassword: async ({ user, url }) => {
+      await sendResetPasswordEmail(user.email, url);
+    },
   },
   plugins: [
     // Email-OTP signup (2026-11-23). The plugin provides OTP
