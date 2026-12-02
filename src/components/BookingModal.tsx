@@ -150,7 +150,7 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
             type="button"
             onClick={() => setMethod("ewallet")}
             aria-pressed={method === "ewallet"}
-            className={`rounded-[12px] border-2 p-3 text-left ${method === "ewallet" ? "border-forest bg-mint-soft dark:border-mint dark:bg-forest-soft" : "border-forest/15 dark:border-mint/15"}`}
+            className={`rounded-[12px] border-2 p-3 text-left ${method === "ewallet" ? "border-forest bg-mint-soft dark:border-mint dark:bg-[#1E1E1E]" : "border-forest/15 dark:border-mint/15"}`}
           >
             <span className="flex items-center gap-1.5 text-sm font-medium"><CreditCard aria-hidden className="h-4 w-4" /> E-Wallet</span>
             <span className="mt-1 block text-xs text-forest/60 dark:text-mint/60">
@@ -161,7 +161,7 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
             type="button"
             onClick={() => setMethod("cash")}
             aria-pressed={method === "cash"}
-            className={`rounded-[12px] border-2 p-3 text-left ${method === "cash" ? "border-forest bg-mint-soft dark:border-mint dark:bg-forest-soft" : "border-forest/15 dark:border-mint/15"}`}
+            className={`rounded-[12px] border-2 p-3 text-left ${method === "cash" ? "border-forest bg-mint-soft dark:border-mint dark:bg-[#1E1E1E]" : "border-forest/15 dark:border-mint/15"}`}
           >
             <span className="flex items-center gap-1.5 text-sm font-medium"><Banknote aria-hidden className="h-4 w-4" /> {t("common.cash")}</span>
             <span className="mt-1 block text-xs text-forest/60 dark:text-mint/60">{t("book.payDriver")}</span>

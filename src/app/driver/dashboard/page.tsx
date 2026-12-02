@@ -380,8 +380,8 @@ function DriverDashboardInner() {
 
       <div className="mt-10">
         <h2 className="text-lg font-medium text-forest dark:text-mint">{t("driver.offered")}</h2>
-        {completeMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{completeMsg}</p> : null}
-        {tripMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{tripMsg}</p> : null}
+        {completeMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{completeMsg}</p> : null}
+        {tripMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{tripMsg}</p> : null}
         {rides.length === 0 ? (
           <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">{t("driver.noOffered")} <Link href="/offer-ride" className="underline">{t("driver.offerOne")}</Link></p>
         ) : (
@@ -488,7 +488,7 @@ function DriverDashboardInner() {
       <div className="mt-10">
         <h2 className="text-lg font-medium text-forest dark:text-mint">{t("driver.pending", { n: pending.length })}</h2>
         <p className="section-sub">{t("driver.pendingSub")}</p>
-        {acceptMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{acceptMsg}</p> : null}
+        {acceptMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{acceptMsg}</p> : null}
         {pending.length === 0 ? (
           <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">{t("driver.noPending")}</p>
         ) : (
@@ -502,7 +502,7 @@ function DriverDashboardInner() {
                 {/* Unified matching: why this request is on top — the
                     driver's own offered ride it fits best. */}
                 {req.matchScore != null && req.matchedRide ? (
-                  <p className="mt-2 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">
+                  <p className="mt-2 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">
                     {t("driver.matchNote", { route: `${req.matchedRide.startLabel} → ${req.matchedRide.endLabel}`, n: req.matchScore })}
                   </p>
                 ) : null}

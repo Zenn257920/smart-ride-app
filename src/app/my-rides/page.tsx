@@ -94,7 +94,7 @@ function LiveTripView({ rideId }: { rideId: string }) {
       : undefined;
 
   return (
-    <div className="mt-3 rounded-[12px] bg-mint-soft p-3 dark:bg-forest-soft">
+    <div className="mt-3 rounded-[12px] bg-mint-soft p-3 dark:bg-[#1E1E1E]">
       <p className="text-sm font-medium">
         {live.tripStatus === "arrived"
           ? (<><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("rides.driverArrived")}</>)
@@ -261,7 +261,7 @@ function MyRidesInner() {
       <h1 className="page-title">{t("rides.title")}</h1>
       <p className="section-sub">{t("rides.sub")}</p>
 
-      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{notice}</p> : null}
+      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
       {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
 
       <div className="mt-5 flex gap-2">
@@ -319,13 +319,13 @@ function MyRidesInner() {
                         shown; e-wallet was already paid from the wallet. */}
                     {(b.paymentMethod ?? b.payment_method) === "cash" ? (
                       <p className="col-span-2">
-                        <span className="inline-block rounded-full border border-forest/30 bg-mint-soft px-2.5 py-1 text-xs font-medium text-forest dark:border-mint/40 dark:bg-forest-soft dark:text-mint">
+                        <span className="inline-block rounded-full border border-forest/30 bg-mint-soft px-2.5 py-1 text-xs font-medium text-forest dark:border-mint/40 dark:bg-[#1E1E1E] dark:text-mint">
                           <Banknote aria-hidden className="mr-1 inline h-3.5 w-3.5" />{t("rides.cashPay", { amount: fmtMMK(b.totalPrice ?? b.total_price) })}
                         </span>
                       </p>
                     ) : (
                       <p>
-                        <span className="inline-block rounded-full bg-mint-soft px-2.5 py-1 text-xs text-forest/70 dark:bg-forest-soft dark:text-mint/70">
+                        <span className="inline-block rounded-full bg-mint-soft px-2.5 py-1 text-xs text-forest/70 dark:bg-[#1E1E1E] dark:text-mint/70">
                           <CreditCard aria-hidden className="mr-1 inline h-3.5 w-3.5" />{t("rides.walletPaid")}
                         </span>
                       </p>
@@ -428,7 +428,7 @@ function MyRidesInner() {
             </div>
             <label htmlFor="ratingComment" className="label mt-4">{t("rides.commentLabel")}</label>
             <textarea id="ratingComment" className="input min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="How was the ride?" />
-            {ratingMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{ratingMsg}</p> : null}
+            {ratingMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{ratingMsg}</p> : null}
             <div className="mt-5 flex gap-3">
               <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setRatingTarget(null)}>{t("rides.close")}</button>
               <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={ratingBusy} onClick={submitRating}>{ratingBusy ? t("rides.saving") : t("rides.saveRating")}</button>

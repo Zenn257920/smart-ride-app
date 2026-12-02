@@ -116,7 +116,7 @@ export default function Home() {
       </section>
 
       {/* Features trio — white */}
-      <section className="bg-white dark:bg-[#0f2416]">
+      <section className="bg-white dark:bg-[#0A0A0A]">
         <div className="mx-auto w-full max-w-7xl px-4 py-14 sm:px-6">
           <h2 className="section-title">{t("home.whyTitle")}</h2>
           <p className="section-sub max-w-xl">{t("home.whySub")}</p>

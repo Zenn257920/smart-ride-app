@@ -64,7 +64,7 @@ export default function RideCard({ ride, selected, onSelect, onBook, showMatch =
           </div>
           <div className="ml-[4px] h-4 border-l-2 border-dashed border-forest/30 dark:border-mint/30" aria-hidden />
           <div className="flex items-start gap-2.5">
-            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border-2 border-forest bg-white dark:border-mint dark:bg-[#1a3a24]" aria-hidden />
+            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border-2 border-forest bg-white dark:border-mint dark:bg-[#141414]" aria-hidden />
             <p className="min-w-0 truncate text-base font-medium text-forest dark:text-mint">{rideEnd(ride)}</p>
           </div>
           <p className="mt-2 pl-5 text-sm text-forest/70 dark:text-mint/70">

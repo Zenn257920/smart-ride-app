@@ -36,14 +36,14 @@ export default function PricePreview({ start, end, passengerCount = 1, label }: 
 
   if (!preview) {
     return (
-      <div className="rounded-[12px] bg-mint-soft px-4 py-3 text-sm text-forest/70 dark:bg-forest-soft dark:text-mint/70">
+      <div className="rounded-[12px] bg-mint-soft px-4 py-3 text-sm text-forest/70 dark:bg-[#1E1E1E] dark:text-mint/70">
         {t("price.pickBoth")}
       </div>
     );
   }
 
   return (
-    <div className="rounded-[12px] bg-mint-soft px-4 py-3 text-sm dark:bg-forest-soft">
+    <div className="rounded-[12px] bg-mint-soft px-4 py-3 text-sm dark:bg-[#1E1E1E]">
       <p className="font-medium text-forest dark:text-mint">{label ?? t("price.estimate")}</p>
       <dl className="mt-2 space-y-1 text-forest/80 dark:text-mint/80">
         <div className="flex justify-between"><dt>{t("price.distance")}</dt><dd>{preview.km.toFixed(1)} km</dd></div>

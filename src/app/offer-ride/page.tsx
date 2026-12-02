@@ -316,7 +316,7 @@ function OfferRideInner() {
         <div className="mt-10">
           <h2 className="text-lg font-medium text-forest dark:text-mint">{t("offer.matching", { n: matchingRequests.length })}</h2>
           <p className="section-sub">{t("offer.matchingSub")}</p>
-          {acceptMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{acceptMsg}</p> : null}
+          {acceptMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{acceptMsg}</p> : null}
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             {matchingRequests.map((req) => (
               <article key={req.id} className="card">
@@ -343,7 +343,7 @@ function OfferRideInner() {
           </div>
         </div>
       ) : null}
-      {acceptMsg && matchingRequests.length === 0 ? <p className="mt-6 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{acceptMsg}</p> : null}
+      {acceptMsg && matchingRequests.length === 0 ? <p className="mt-6 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{acceptMsg}</p> : null}
 
       <div className="mt-10">
         <h2 className="text-lg font-medium text-forest dark:text-mint">{t("offer.myRides")}</h2>

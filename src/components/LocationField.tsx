@@ -89,12 +89,12 @@ export default function LocationField({
       </div>
       {loading ? <p className="mt-1 text-xs text-forest/50 dark:text-mint/50">{t("loc.searching")}</p> : null}
       {open && hits.length > 0 ? (
-        <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-[12px] bg-white shadow-[0_8px_32px_rgba(30,73,39,0.2)] ring-1 ring-forest/10 dark:bg-[#1a3a24] dark:ring-mint/10">
+        <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-[12px] bg-white shadow-[0_8px_32px_rgba(30,73,39,0.2)] ring-1 ring-forest/10 dark:bg-[#141414] dark:ring-mint/10">
           {hits.map((h, i) => (
             <li key={`${h.lat},${h.lng}-${i}`}>
               <button
                 type="button"
-                className="block w-full px-4 py-2.5 text-left text-sm text-forest hover:bg-mint-soft dark:text-mint dark:hover:bg-forest-soft"
+                className="block w-full px-4 py-2.5 text-left text-sm text-forest hover:bg-mint-soft dark:text-mint dark:hover:bg-[#232323]"
                 onClick={() => {
                   onSelect(h);
                   setOpen(false);

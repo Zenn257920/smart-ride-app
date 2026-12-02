@@ -59,7 +59,7 @@ export default function RequestReceipt({
           {fmtTime(receipt.departureTime)} · {t("receipt.ridersSharing", { n: receipt.memberCount })}
         </p>
 
-        <div className="mt-4 space-y-2 rounded-[12px] bg-mint-soft p-4 text-sm dark:bg-forest-soft">
+        <div className="mt-4 space-y-2 rounded-[12px] bg-mint-soft p-4 text-sm dark:bg-[#1E1E1E]">
           <div className="flex justify-between gap-3">
             <span className="text-forest/70 dark:text-mint/70">{t("receipt.fare")}</span>
             <span className="font-medium">{fmtMMK(receipt.fareShare)}</span>
@@ -88,7 +88,7 @@ export default function RequestReceipt({
           </div>
         </div>
 
-        <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">
+        <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">
           {t("receipt.waiting")}
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-forest/70 dark:text-mint/70">

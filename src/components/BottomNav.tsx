@@ -84,7 +84,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Bottom"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-forest/10 bg-white pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-4 md:left-1/2 md:w-[min(480px,calc(100vw-2rem))] md:-translate-x-1/2 md:rounded-full md:border md:pb-0 md:shadow-[0_8px_32px_rgba(30,73,39,0.25)] dark:border-mint/10 dark:bg-[#122b19]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-forest/10 bg-white pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-4 md:left-1/2 md:w-[min(480px,calc(100vw-2rem))] md:-translate-x-1/2 md:rounded-full md:border md:pb-0 md:shadow-[0_8px_32px_rgba(30,73,39,0.25)] dark:border-mint/10 dark:bg-[#141414]"
     >
       <div className="grid grid-cols-5">
         {items.map((it) => {

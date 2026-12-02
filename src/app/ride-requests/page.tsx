@@ -372,7 +372,7 @@ function RideRequestsInner() {
         <button type="button" onClick={refresh} disabled={refreshing} className="btn-outline">{refreshing ? t("req.refreshing") : (<><RefreshCw aria-hidden className="mr-1 inline h-4 w-4" />{t("req.refresh")}</>)}</button>
       </div>
 
-      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{notice}</p> : null}
+      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
       {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
 
       <div className="mt-5 flex gap-2">
@@ -398,7 +398,7 @@ function RideRequestsInner() {
               <label htmlFor="reqDepartureTime" className="label">{t("find.departure")}</label>
               <input id="reqDepartureTime" className="input" type="datetime-local" min={localInputValue(new Date())} value={departureTime} onChange={(e) => setDepartureTime(e.target.value)} required />
             </div>
-            <p className="rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">
+            <p className="rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">
               {t("req.prepayment", { balance: balance != null ? fmtMMK(balance) : "—" })}
             </p>
             {createError ? <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{createError}</p> : null}
@@ -409,7 +409,7 @@ function RideRequestsInner() {
                 <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">{t("req.existingSub")}</p>
                 <div className="mt-3 space-y-3">
                   {existingOffers.map((offer) => (
-                    <div key={offer.id} className="rounded-[12px] bg-mint-soft p-3 dark:bg-forest-soft">
+                    <div key={offer.id} className="rounded-[12px] bg-mint-soft p-3 dark:bg-[#1E1E1E]">
                       <p className="text-sm font-medium">{offer.startLabel ?? offer.start_label} → {offer.endLabel ?? offer.end_label}</p>
                       <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
                         {fmtTime(offer.departureTime ?? offer.departure_time)} · {offer.driverName ?? offer.driver_name ?? "Driver"}{offer.carModel ?? offer.car_model ? ` · ${offer.carModel ?? offer.car_model}` : ""} · {fmtMMK(offer.totalPrice ?? offer.total_price ?? offer.discountedPrice ?? offer.discounted_price)}

@@ -242,7 +242,7 @@ function WalletInner() {
       <h1 className="page-title">{t("wallet.title")}</h1>
       <p className="section-sub">{t("wallet.sub")}</p>
 
-      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{notice}</p> : null}
+      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
       {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
 
       <div className="card mt-5 bg-forest !p-6 text-mint dark:bg-forest">
@@ -260,7 +260,7 @@ function WalletInner() {
       </div>
 
       {pendingTopups.length > 0 ? (
-        <div className="mt-4 rounded-[20px] bg-mint-soft p-4 text-sm dark:bg-forest-soft">
+        <div className="mt-4 rounded-[20px] bg-mint-soft p-4 text-sm dark:bg-[#1E1E1E]">
           <p className="font-medium"><Hourglass aria-hidden className="mr-1 inline h-4 w-4" />{t("wallet.pendingTopups", { n: pendingTopups.length })}</p>
           <p className="mt-1 text-forest/70 dark:text-mint/70">{t("wallet.pendingTopupsSub")}</p>
         </div>
@@ -323,7 +323,7 @@ function WalletInner() {
                         disabled={disabled}
                         onClick={() => setTopupMethod(m)}
                         aria-pressed={topupMethod === m}
-                        className={`rounded-[12px] border-2 p-3 text-left ${topupMethod === m && !disabled ? "border-forest bg-mint-soft dark:border-mint dark:bg-forest-soft" : "border-forest/15 dark:border-mint/15"} ${disabled ? "opacity-50" : ""}`}
+                        className={`rounded-[12px] border-2 p-3 text-left ${topupMethod === m && !disabled ? "border-forest bg-mint-soft dark:border-mint dark:bg-[#1E1E1E]" : "border-forest/15 dark:border-mint/15"} ${disabled ? "opacity-50" : ""}`}
                       >
                         <span className="flex items-center gap-2 text-sm font-medium">
                           <span
@@ -365,7 +365,7 @@ function WalletInner() {
                   {t("wallet.step2Body", { method: topupMethod, amount: fmtMMK(Number(topupAmount)) })}
                 </p>
                 {receivingAccount ? (
-                  <div className="mt-4 rounded-[16px] bg-mint-soft p-4 dark:bg-forest-soft">
+                  <div className="mt-4 rounded-[16px] bg-mint-soft p-4 dark:bg-[#1E1E1E]">
                     <p className="text-xs text-forest/60 dark:text-mint/60">{t("wallet.receivingAccount", { provider: receivingAccount.provider })}</p>
                     <div className="mt-2 flex items-center gap-2">
                       <input

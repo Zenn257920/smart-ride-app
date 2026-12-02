@@ -154,7 +154,7 @@ export default function RegisterPage() {
               className={`rounded-full px-3 py-1 font-medium ${
                 step === key
                   ? "bg-forest text-mint dark:bg-mint dark:text-forest"
-                  : "bg-mint text-forest dark:bg-forest-soft dark:text-mint"
+                  : "bg-mint text-forest dark:bg-[#1E1E1E] dark:text-mint"
               }`}
             >
               {label}
@@ -268,8 +268,8 @@ export default function RegisterPage() {
                       aria-pressed={role === value}
                       className={`rounded-[16px] border-2 p-3 text-left transition-colors ${
                         role === value
-                          ? "border-forest bg-mint-soft dark:border-mint dark:bg-forest-soft"
-                          : "border-forest/15 bg-white hover:border-forest/40 dark:border-mint/15 dark:bg-[#122b19]"
+                          ? "border-forest bg-mint-soft dark:border-mint dark:bg-[#1E1E1E]"
+                          : "border-forest/15 bg-white hover:border-forest/40 dark:border-mint/15 dark:bg-[#141414]"
                       }`}
                     >
                       <Icon aria-hidden className="h-6 w-6 text-forest dark:text-mint" />

@@ -23,7 +23,7 @@ export default function Footer() {
   if (user) return null;
 
   return (
-    <footer className="border-t border-forest/10 bg-white dark:border-mint/10 dark:bg-[#0f2416]">
+    <footer className="border-t border-forest/10 bg-white dark:border-mint/10 dark:bg-[#0A0A0A]">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-forest/60 sm:px-6 dark:text-mint/60">
         <span>{t("footer.rights")}</span>
         <span className="flex items-center gap-3">

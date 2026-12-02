@@ -311,7 +311,7 @@ export default function RideMap({
     <div className="min-w-0 overflow-hidden rounded-[20px] ring-1 ring-forest/10 dark:ring-mint/10">
       <div ref={divRef} style={{ height }} className="w-full" aria-label="Map" />
       {onPick ? (
-        <p className="bg-mint-soft px-4 py-2 text-xs text-forest dark:bg-forest-soft dark:text-mint">
+        <p className="bg-mint-soft px-4 py-2 text-xs text-forest dark:bg-[#1E1E1E] dark:text-mint">
           Tap the map to pick a location.
         </p>
       ) : null}
