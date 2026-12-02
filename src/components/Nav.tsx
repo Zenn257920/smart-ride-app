@@ -15,7 +15,9 @@ import { Wallet } from "lucide-react";
  * duplicated the bottom tab bar — a website pattern, not an app one.
  * The tab bar (BottomNav) is now the navigation on every screen size,
  * so the header holds only identity and quick actions: logo, wallet
- * balance, language toggle, theme, notifications, user, logout.
+ * balance, language toggle, theme, notifications, user, logout — plus
+ * a visible Admin button next to Login for logged-out visitors
+ * (the admin entry point used to be a tiny footer link only).
  */
 export default function Nav() {
   const pathname = usePathname();
@@ -117,9 +119,14 @@ export default function Nav() {
               </button>
             </div>
           ) : (
-            <Link href="/login" className="rounded-full bg-mint px-4 py-2 text-sm font-medium text-forest transition-colors hover:bg-mint-deep">
-              {t("nav.login")}
-            </Link>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Link href="/admin/login" className="rounded-full border border-white/30 px-3 py-2 text-sm font-medium text-mint transition-colors hover:bg-white/10 hover:text-white">
+                {t("nav.admin")}
+              </Link>
+              <Link href="/login" className="rounded-full bg-mint px-4 py-2 text-sm font-medium text-forest transition-colors hover:bg-mint-deep">
+                {t("nav.login")}
+              </Link>
+            </div>
           )}
           {/* Mobile logout: the hamburger is gone, and the full user chip
               only shows at sm+. On phones the logout is this icon button;
