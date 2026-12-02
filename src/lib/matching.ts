@@ -1001,9 +1001,13 @@ export class RouteMatcher {
       ride,
       driverRouteKm,
     );
+    // Split the LISTED price (basePrice) — the solo trip price the first
+    // rider paid — not a re-derived price from the ride's rounded
+    // distanceKm (3.5 vs the precise 3.494 km adds ~3 Ks and makes the
+    // split total exceed what the first rider paid).
     const breakdowns = segmentData
-      ? this.calculateFairPriceBreakdown(0, allDistances, { segmentData })
-      : this.calculateFairPriceBreakdown(0, allDistances);
+      ? this.calculateFairPriceBreakdown(basePrice, allDistances, { segmentData })
+      : this.calculateFairPriceBreakdown(basePrice, allDistances);
 
     return {
       isFirstRider: false,
