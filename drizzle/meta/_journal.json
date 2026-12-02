@@ -43,6 +43,13 @@
       "when": 1795393099707,
       "tag": "0005_marvelous_marrow",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796202336152,
+      "tag": "0006_add-push-tokens",
+      "breakpoints": true
     }
   ]
 }
