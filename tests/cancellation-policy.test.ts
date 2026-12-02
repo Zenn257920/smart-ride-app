@@ -27,12 +27,12 @@ function balanceOf(moves: LedgerDelta[], userId: string): number {
 }
 
 // Worked example from the review: 13.8 km ride, two full-route riders.
-// Each pays 5,197 (fare 4,950 + fee 247); the driver holds 4,950 each.
+// Each pays 4,410 (fare 4,200 + fee 210); the driver holds 4,200 each.
 const DRIVER = "driver-1";
 const RIDER_1 = "rider-1";
-const FARE = 4950;
-const FEE = 247;
-const TOTAL = 5197;
+const FARE = 4200;
+const FEE = 210;
+const TOTAL = 4410;
 
 const NOW = new Date("2026-11-22T12:00:00.000Z");
 const DEPARTURE = new Date("2026-11-22T18:00:00.000Z"); // 6h after NOW
@@ -88,13 +88,13 @@ describe("D6: cancelPolicy — free until 3h before, partial inside 3h, none aft
 });
 
 describe("D6: partialCancelRefund — half the fare + full app fee", () => {
-  test("worked example: fare 4,950 + fee 247 -> refund 2,722, driver keeps 2,475", () => {
+  test("worked example: fare 4,200 + fee 210 -> refund 2,310, driver keeps 2,100", () => {
     const r = partialCancelRefund(FARE, FEE);
-    expect(r.refundedFare).toBe(2475);
-    expect(r.retainedFare).toBe(2475);
+    expect(r.refundedFare).toBe(2100);
+    expect(r.retainedFare).toBe(2100);
     expect(r.feePortion).toBe(FEE);
-    expect(r.refundTotal).toBe(2475 + FEE);
-    expect(r.refundTotal).toBe(2722);
+    expect(r.refundTotal).toBe(2100 + FEE);
+    expect(r.refundTotal).toBe(2310);
   });
 
   test("odd fare floors the refunded half so refunded + retained always equals the fare", () => {
@@ -121,46 +121,46 @@ describe("D6: cancelBookingDeltasForPolicy — ledger stays consistent", () => {
     expect(passengerRefundForPolicy(booking, { kind: "free" })).toBe(TOTAL);
   });
 
-  test("late passenger cancel: passenger gets 2,722, driver debited 2,475 and keeps 2,475", () => {
+  test("late passenger cancel: passenger gets 2,310, driver debited 2,100 and keeps 2,100", () => {
     const moves = cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "partial" }, "passenger");
     expect(moves).toEqual([
-      { userId: RIDER_1, type: "refund", amount: 2722 },
-      { userId: DRIVER, type: "adjustment", amount: -2475 },
+      { userId: RIDER_1, type: "refund", amount: 2310 },
+      { userId: DRIVER, type: "adjustment", amount: -2100 },
     ]);
-    expect(passengerRefundForPolicy(booking, { kind: "partial" })).toBe(2722);
+    expect(passengerRefundForPolicy(booking, { kind: "partial" })).toBe(2310);
   });
 
   test("late passenger cancel, end to end: passenger loss equals driver gain", () => {
     const moves: LedgerDelta[] = [];
-    // Book: rider pays 5,197, driver credited 4,950.
+    // Book: rider pays 4,410, driver credited 4,200.
     moves.push({ userId: RIDER_1, type: "ride_payment", amount: -TOTAL });
     moves.push({ userId: DRIVER, type: "ride_earning", amount: FARE });
     // Late cancel by the passenger.
     moves.push(
       ...cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "partial" }, "passenger"),
     );
-    // Passenger paid 5,197, got 2,722 back -> net -2,475 (the retained fare half).
-    expect(balanceOf(moves, RIDER_1)).toBe(-2475);
-    // Driver was credited 4,950, debited 2,475 -> keeps 2,475.
-    expect(balanceOf(moves, DRIVER)).toBe(2475);
-    // The fee (247) is refunded in full and is never a driver debit.
+    // Passenger paid 4,410, got 2,310 back -> net -2,100 (the retained fare half).
+    expect(balanceOf(moves, RIDER_1)).toBe(-2100);
+    // Driver was credited 4,200, debited 2,100 -> keeps 2,100.
+    expect(balanceOf(moves, DRIVER)).toBe(2100);
+    // The fee (210) is refunded in full and is never a driver debit.
     expect(balanceOf(moves, RIDER_1) + balanceOf(moves, DRIVER)).toBe(0);
   });
 
-  test("late DRIVER cancel: passenger gets the same 2,722, but the driver is debited the FULL fare and keeps nothing", () => {
+  test("late DRIVER cancel: passenger gets the same 2,310, but the driver is debited the FULL fare and keeps nothing", () => {
     const moves = cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "partial" }, "driver");
     expect(moves).toEqual([
-      { userId: RIDER_1, type: "refund", amount: 2722 },
+      { userId: RIDER_1, type: "refund", amount: 2310 },
       { userId: DRIVER, type: "adjustment", amount: -FARE },
     ]);
-    // End to end: driver nets 0 (credited 4,950 at book, debited 4,950).
+    // End to end: driver nets 0 (credited 4,200 at book, debited 4,200).
     const ledger: LedgerDelta[] = [
       { userId: RIDER_1, type: "ride_payment", amount: -TOTAL },
       { userId: DRIVER, type: "ride_earning", amount: FARE },
       ...moves,
     ];
     expect(balanceOf(ledger, DRIVER)).toBe(0);
-    expect(balanceOf(ledger, RIDER_1)).toBe(-2475);
+    expect(balanceOf(ledger, RIDER_1)).toBe(-2100);
   });
 
   test("free driver cancel: passenger refunded in full, driver debited in full", () => {
@@ -195,8 +195,8 @@ describe("D6: admin wallet — the fee is debited back on every cancel (2026-12-
   test("late passenger cancel: admin gives the full fee back, driver keeps half the fare", () => {
     const moves = cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "partial" }, "passenger", ADMIN);
     expect(moves).toEqual([
-      { userId: RIDER_1, type: "refund", amount: 2722 },
-      { userId: DRIVER, type: "adjustment", amount: -2475 },
+      { userId: RIDER_1, type: "refund", amount: 2310 },
+      { userId: DRIVER, type: "adjustment", amount: -2100 },
       { userId: ADMIN, type: "app_fee", amount: -FEE },
     ]);
   });
@@ -204,7 +204,7 @@ describe("D6: admin wallet — the fee is debited back on every cancel (2026-12-
   test("late driver cancel: admin gives the full fee back, driver keeps nothing", () => {
     const moves = cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "partial" }, "driver", ADMIN);
     expect(moves).toEqual([
-      { userId: RIDER_1, type: "refund", amount: 2722 },
+      { userId: RIDER_1, type: "refund", amount: 2310 },
       { userId: DRIVER, type: "adjustment", amount: -FARE },
       { userId: ADMIN, type: "app_fee", amount: -FEE },
     ]);
@@ -284,9 +284,9 @@ describe("A5: leave-price freeze — remaining members keep what they paid", () 
   });
 
   test("accept after a leave credits the driver exactly the paid fareShares — never a raised price", () => {
-    // Two members paid 4,950 fare each; a third member left. The
+    // Two members paid 4,200 fare each; a third member left. The
     // survivors' shares were NOT recalculated upward, so accept credits
-    // 4,950 + 4,950 — the old code would have credited the raised split.
+    // 4,200 + 4,200 — the old code would have credited the raised split.
     const frozen = freezePricesOnLeave(members);
     const deltas = acceptDriverDeltas(
       DRIVER,
@@ -308,15 +308,15 @@ describe("A5: leave-price freeze — remaining members keep what they paid", () 
 
 describe("A5 (join side): joinRepriceForMember — shares only move down", () => {
   test("share dropped: applied at the new price, difference refunded", () => {
-    expect(joinRepriceForMember(5197, 4000)).toEqual({ appliedPrice: 4000, refund: 1197 });
+    expect(joinRepriceForMember(4410, 4000)).toEqual({ appliedPrice: 4000, refund: 410 });
   });
 
   test("share rose: frozen at what was paid, no refund, no extra charge", () => {
-    expect(joinRepriceForMember(4000, 5197)).toEqual({ appliedPrice: 4000, refund: 0 });
+    expect(joinRepriceForMember(4000, 4410)).toEqual({ appliedPrice: 4000, refund: 0 });
   });
 
   test("share unchanged: applied as-is, no refund", () => {
-    expect(joinRepriceForMember(5197, 5197)).toEqual({ appliedPrice: 5197, refund: 0 });
+    expect(joinRepriceForMember(4410, 4410)).toEqual({ appliedPrice: 4410, refund: 0 });
   });
 });
 
@@ -326,15 +326,15 @@ describe("A7: driverNetEarnings — earnings minus adjustment debits", () => {
   });
 
   test("a refund adjustment is subtracted — post-refund earnings reflect what was kept", () => {
-    // Driver earned 9,900, then a cancel debited 4,950 and a fair-split
-    // reprice debited 3,450: kept 1,500.
-    expect(driverNetEarnings([FARE, FARE], [-4950, -3450])).toBe(1500);
+    // Driver earned 8,400, then a cancel debited 4,200 and a fair-split
+    // reprice debited 2,700: kept 1,500.
+    expect(driverNetEarnings([FARE, FARE], [-4200, -2700])).toBe(1500);
   });
 
-  test("worked example: 9,900 earned, 3,623 fair-split refund debits only the 3,450 fare part", () => {
-    // The 173 fee part of a 3,623 refund is never a driver debit (A2),
-    // so the adjustment is -3,450 and kept earnings are 6,450.
-    expect(driverNetEarnings([FARE, FARE], [-3450])).toBe(6450);
+  test("worked example: 8,400 earned, 4,410 fair-split refund debits only the 4,200 fare part", () => {
+    // The 210 fee part of a 4,410 refund is never a driver debit (A2),
+    // so the adjustment is -4,200 and kept earnings are 4,200.
+    expect(driverNetEarnings([FARE, FARE], [-4200])).toBe(4200);
   });
 
   test("no rows at all: zero", () => {

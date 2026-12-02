@@ -68,12 +68,12 @@ test("segment: two passengers same route — split equally", () => {
   });
 
   expect(breakdowns.length).toBe(2);
-  // Each gets 10km / 2 riders = 5km equivalent
-  // 5km → BASE(1500) + 5*500 = 4000
+  // Each gets 10km / 2 riders = 5km equivalent, weight 50% of the
+  // 6,500 trip price (BASE 1500 + 10*500) → fare 3,250 each.
   expect(breakdowns[0].equivalentKm).toBe(5);
-  expect(breakdowns[0].fareShare).toBe(4000);
+  expect(breakdowns[0].fareShare).toBe(3250);
   expect(breakdowns[1].equivalentKm).toBe(5);
-  expect(breakdowns[1].fareShare).toBe(4000);
+  expect(breakdowns[1].fareShare).toBe(3250);
   // Weight should be 50% each
   expect(breakdowns[0].weightPercent).toBe(50);
   expect(breakdowns[1].weightPercent).toBe(50);
@@ -109,25 +109,26 @@ test("segment: partial overlap — Passenger A full route, B joins halfway", () 
   // Passenger A:
   //   Solo segment [0→0.5] = 5km, pays 100% → 5km
   //   Shared segment [0.5→1.0] = 5km / 2 → 2.5km
-  //   Total equivalent = 7.5km
+  //   Total equivalent = 7.5km, weight 75% of the 6,500 trip price
   expect(breakdowns[0].equivalentKm).toBe(7.5);
-  // 7.5km → BASE(1500) + 7.5*500 = 1500 + 3750 = 5250
-  expect(breakdowns[0].fareShare).toBe(5250);
+  // 75% of 6,500 = 4,875 (old base-per-rider model charged 5,250)
+  expect(breakdowns[0].fareShare).toBe(4875);
 
   // Passenger B:
   //   Shared segment [0.5→1.0] = 5km / 2 → 2.5km
-  //   Total equivalent = 2.5km
+  //   Total equivalent = 2.5km, weight 25% of the 6,500 trip price
   expect(breakdowns[1].equivalentKm).toBe(2.5);
-  // 2.5km → BASE(1500) + 2.5*500 = 1500 + 1250 = 2750
-  expect(breakdowns[1].fareShare).toBe(2750);
+  // 25% of 6,500 = 1,625 (old base-per-rider model charged 2,750)
+  expect(breakdowns[1].fareShare).toBe(1625);
 
-  // Combined driver earnings = 5250 + 2750 = 8000 (less than 10km solo fare of 6500+6500)
+  // Combined driver earnings = 4875 + 1625 = 6500 (the solo trip
+  // price — the total never grows when riders share the ride)
   // App tax = 5% each
   expect(breakdowns[0].appCommissionPerPassenger).toBe(
-    Math.floor(5250 * 0.05),
+    Math.floor(4875 * 0.05),
   );
   expect(breakdowns[1].appCommissionPerPassenger).toBe(
-    Math.floor(2750 * 0.05),
+    Math.floor(1625 * 0.05),
   );
 });
 
@@ -280,7 +281,7 @@ const ROUTE_KM = 13.8;
 const DEPARTURE = "2026-11-23T10:00:00.000Z";
 
 describe("A2: booking charge equals search price", () => {
-  test("2nd rider, full route — review worked example: search 5,197 == booking 5,197 (not the old 4,410 simple split)", () => {
+  test("2nd rider, full route — review worked example: search 4,410 == booking 4,410 (the whole trip price is split, not the base re-charged)", () => {
     const matcher = new RouteMatcher();
     const priced = matcher.priceNewBooking({
       basePrice: BASE_PRICE,
@@ -289,13 +290,14 @@ describe("A2: booking charge equals search price", () => {
       existingPassengers: [FULL_RIDER],
       newRider: FULL_RIDER,
     });
-    // Each rider's equivalent km is 13.8 / 2 = 6.9 → fare 1,500 + 6.9*500
+    // Each rider's equivalent km is 13.8 / 2 = 6.9, weight 50% of the
+    // 8,400 trip price → fare 4,200. The total stays 8,400.
     expect(priced.newRider.equivalentKm).toBe(6.9);
-    expect(priced.newRider.fareShare).toBe(4950);
-    expect(priced.newRider.appCommissionPerPassenger).toBe(247);
-    expect(priced.newRider.passengerPrice).toBe(5197);
-    // Old simple split charged floor(8400 / 2) + 5% = 4,410 — must not happen.
-    expect(priced.newRider.passengerPrice).not.toBe(4410);
+    expect(priced.newRider.fareShare).toBe(4200);
+    expect(priced.newRider.appCommissionPerPassenger).toBe(210);
+    expect(priced.newRider.passengerPrice).toBe(4410);
+    // Old base-per-rider model charged 4,950 + 247 = 5,197 — must not happen.
+    expect(priced.newRider.passengerPrice).not.toBe(5197);
 
     const matches = matcher.findOptimalMatches(
       { ...FULL_RIDER, departureTime: DEPARTURE },
@@ -311,9 +313,9 @@ describe("A2: booking charge equals search price", () => {
       ],
     );
     expect(matches).toHaveLength(1);
-    expect(matches[0].discountedPrice).toBe(5197);
-    expect(matches[0].fareShare).toBe(4950);
-    expect(matches[0].appCommissionPerPassenger).toBe(247);
+    expect(matches[0].discountedPrice).toBe(4410);
+    expect(matches[0].fareShare).toBe(4200);
+    expect(matches[0].appCommissionPerPassenger).toBe(210);
     // Booking and search agree exactly for the same inputs.
     expect(priced.newRider.passengerPrice).toBe(matches[0].discountedPrice);
     expect(priced.newRider.fareShare).toBe(matches[0].fareShare);
@@ -328,10 +330,11 @@ describe("A2: booking charge equals search price", () => {
       existingPassengers: [FULL_RIDER],
       newRider: HALF_RIDER,
     });
-    // Half rider rides the shared second half: 6.9 / 2 = 3.45 equiv km
-    expect(priced.newRider.fareShare).toBe(3225);
-    expect(priced.newRider.appCommissionPerPassenger).toBe(161);
-    expect(priced.newRider.passengerPrice).toBe(3386);
+    // Half rider rides the shared second half: 3.45 equiv km of 13.8
+    // total = 25% weight of the 8,400 trip price → fare 2,100.
+    expect(priced.newRider.fareShare).toBe(2100);
+    expect(priced.newRider.appCommissionPerPassenger).toBe(105);
+    expect(priced.newRider.passengerPrice).toBe(2205);
 
     const matches = matcher.findOptimalMatches(
       { ...HALF_RIDER, departureTime: DEPARTURE },
@@ -371,13 +374,13 @@ describe("A2: booking charge equals search price", () => {
 });
 
 describe("A2: refund never debits the driver the app-fee portion", () => {
-  test("review worked example: refund 3,623 = 3,450 fare + 173 fee", () => {
+  test("review worked example: refund 4,410 = 4,200 fare + 210 fee", () => {
     // First rider was 8,400 fare + 420 fee = 8,820; fair split is
-    // 4,950 + 247 = 5,197.
-    const split = splitRefund(8400, 420, 4950, 247);
-    expect(split.refundTotal).toBe(3623);
-    expect(split.farePortion).toBe(3450);
-    expect(split.feePortion).toBe(173);
+    // 4,200 + 210 = 4,410.
+    const split = splitRefund(8400, 420, 4200, 210);
+    expect(split.refundTotal).toBe(4410);
+    expect(split.farePortion).toBe(4200);
+    expect(split.feePortion).toBe(210);
     expect(split.farePortion + split.feePortion).toBe(split.refundTotal);
   });
 
@@ -404,7 +407,8 @@ describe("A2: refund never debits the driver the app-fee portion", () => {
     moves.push({ userId: rider1, type: "ride_payment", amount: -8820 });
     moves.push({ userId: driver, type: "ride_earning", amount: 8400 });
 
-    // Rider 2 books at the SEARCH price 5,197 (fare 4,950), not 4,410.
+    // Rider 2 books at the SEARCH price 4,410 (fare 4,200) — the whole
+    // 8,400 trip price split in two, not the old 5,197 base-per-rider.
     const priced = routeMatcher.priceNewBooking({
       basePrice: BASE_PRICE,
       distanceKm: ROUTE_KM,
@@ -412,81 +416,80 @@ describe("A2: refund never debits the driver the app-fee portion", () => {
       existingPassengers: [FULL_RIDER],
       newRider: FULL_RIDER,
     });
-    expect(priced.newRider.passengerPrice).toBe(5197);
-    moves.push({ userId: rider2, type: "ride_payment", amount: -5197 });
-    moves.push({ userId: driver, type: "ride_earning", amount: 4950 });
+    expect(priced.newRider.passengerPrice).toBe(4410);
+    moves.push({ userId: rider2, type: "ride_payment", amount: -4410 });
+    moves.push({ userId: driver, type: "ride_earning", amount: 4200 });
 
     // Fair-split refund to rider 1: driver debited the fare part only.
-    const split = splitRefund(8400, 420, 4950, 247);
+    const split = splitRefund(8400, 420, 4200, 210);
     moves.push(
       ...fairSplitRefundDeltas(rider1, driver, split, false),
     );
 
-    // Driver: 8,400 + 4,950 - 3,450 = 9,900 = 4,950 + 4,950.
-    // The old code debited the whole 3,623 and left 8,977 (and with the
-    // old 4,410 charge, 8,977 vs the review's fee-fix-only figure 9,150).
-    expect(balanceOf(moves, driver)).toBe(9900);
-    expect(balanceOf(moves, driver)).toBe(4950 + 4950);
-    // Rider 1 net paid the fair price 5,197; rider 2 paid 5,197.
-    expect(balanceOf(moves, rider1)).toBe(-5197);
-    expect(balanceOf(moves, rider2)).toBe(-5197);
-    // App's implicit take: (8,820 + 5,197 - 3,623) - 9,900 = 494 = 247 + 247.
-    const paid = 8820 + 5197 - 3623;
-    expect(paid - balanceOf(moves, driver)).toBe(494);
+    // Driver: 8,400 + 4,200 - 4,200 = 8,400 = 4,200 + 4,200 — the trip
+    // price once, not 9,900.
+    expect(balanceOf(moves, driver)).toBe(8400);
+    expect(balanceOf(moves, driver)).toBe(4200 + 4200);
+    // Rider 1 net paid the fair price 4,410; rider 2 paid 4,410.
+    expect(balanceOf(moves, rider1)).toBe(-4410);
+    expect(balanceOf(moves, rider2)).toBe(-4410);
+    // App's implicit take: (8,820 + 4,410 - 4,410) - 8,400 = 420 = 210 + 210.
+    const paid = 8820 + 4410 - 4410;
+    expect(paid - balanceOf(moves, driver)).toBe(420);
   });
 
   test("repriced booking keeps driverPayment equal to the fareShare actually held", () => {
     const amounts = repricedBookingAmounts({
-      fareShare: 4950,
-      appCommissionPerPassenger: 247,
-      passengerPrice: 5197,
+      fareShare: 4200,
+      appCommissionPerPassenger: 210,
+      passengerPrice: 4410,
     });
     expect(amounts).toEqual({
-      fareShare: 4950,
-      appFee: 247,
-      totalPrice: 5197,
-      driverPayment: 4950,
+      fareShare: 4200,
+      appFee: 210,
+      totalPrice: 4410,
+      driverPayment: 4200,
     });
     // A later cancel debits driverPayment — if it stayed at the old
-    // 8,400 the driver would be over-debited by 3,450.
+    // 8,400 the driver would be over-debited by 4,200.
     expect(amounts.driverPayment).toBe(amounts.fareShare);
   });
 
   test("cash bookings produce no ledger deltas on cancel or refund", () => {
     expect(
       cancelBookingDeltas(
-        { passengerId: "r1", totalPrice: 5197, driverPayment: 4950, paymentMethod: "cash" },
+        { passengerId: "r1", totalPrice: 4410, driverPayment: 4200, paymentMethod: "cash" },
         "driver-1",
       ),
     ).toEqual([]);
     expect(
-      fairSplitRefundDeltas("r1", "driver-1", splitRefund(8400, 420, 4950, 247), true),
+      fairSplitRefundDeltas("r1", "driver-1", splitRefund(8400, 420, 4200, 210), true),
     ).toEqual([]);
   });
 });
 
 describe("A1: accept-then-cancel leaves the driver balance unchanged", () => {
-  test("two members prepaid 5,197 each; accept credits the driver, cancel reverses it exactly", () => {
+  test("two members prepaid 4,410 each; accept credits the driver, cancel reverses it exactly", () => {
     const driver = "driver-1";
     const rider1 = "rider-1";
     const rider2 = "rider-2";
     const moves: LedgerDelta[] = [];
 
-    // Join: each member prepaid totalPrice 5,197 (fare 4,950 + fee 247).
+    // Join: each member prepaid totalPrice 4,410 (fare 4,200 + fee 210).
     for (const rider of [rider1, rider2]) {
-      moves.push({ userId: rider, type: "prepayment", amount: -5197 });
+      moves.push({ userId: rider, type: "prepayment", amount: -4410 });
     }
 
     // Accept (A1 fix): driver credited fareShare per member.
-    moves.push(...acceptDriverDeltas(driver, [4950, 4950]));
-    expect(balanceOf(moves, driver)).toBe(9900);
+    moves.push(...acceptDriverDeltas(driver, [4200, 4200]));
+    expect(balanceOf(moves, driver)).toBe(8400);
 
     // Driver cancels the whole ride: each booking refunded in full and
     // the driver debited exactly driverPayment (fareShare).
     for (const rider of [rider1, rider2]) {
       moves.push(
         ...cancelBookingDeltas(
-          { passengerId: rider, totalPrice: 5197, driverPayment: 4950, paymentMethod: "ewallet" },
+          { passengerId: rider, totalPrice: 4410, driverPayment: 4200, paymentMethod: "ewallet" },
           driver,
         ),
       );
@@ -514,12 +517,12 @@ describe("A1: accept-then-cancel leaves the driver balance unchanged", () => {
   });
 
   test("accept credits fareShare only — the app fee is never credited to the driver", () => {
-    const deltas = acceptDriverDeltas("driver-1", [4950, 4950]);
+    const deltas = acceptDriverDeltas("driver-1", [4200, 4200]);
     expect(deltas).toEqual([
-      { userId: "driver-1", type: "ride_earning", amount: 4950 },
-      { userId: "driver-1", type: "ride_earning", amount: 4950 },
+      { userId: "driver-1", type: "ride_earning", amount: 4200 },
+      { userId: "driver-1", type: "ride_earning", amount: 4200 },
     ]);
-    expect(balanceOf(deltas, "driver-1")).toBe(9900);
+    expect(balanceOf(deltas, "driver-1")).toBe(8400);
     // Zero/negative shares are skipped — no phantom credit.
     expect(acceptDriverDeltas("driver-1", [0, -100])).toEqual([]);
   });

@@ -312,7 +312,9 @@ export class RouteMatcher {
    * segment of the route is split among riders present on that segment.
    * Otherwise falls back to individual distance-based pricing.
    *
-   * @param totalRoutePrice - Base route price (unused in segment mode)
+   * @param totalRoutePrice - Base route price (the solo trip price;
+   *   used in segment mode as the total to split among riders, and in
+   *   the equal-share fallback when the total distance is zero)
    * @param passengerDistances - Each passenger's individual distance
    * @param options - Optional configuration
    * @param options.segmentData - Segment-based pricing data
@@ -339,6 +341,7 @@ export class RouteMatcher {
       return this._segmentBasedBreakdown(
         options.segmentData,
         passengerDistances,
+        totalRoutePrice,
       );
     }
 
@@ -364,10 +367,18 @@ export class RouteMatcher {
    * Segment-based pricing: split the driver's route into segments at each
    * passenger's pickup/dropoff point. Each segment's fare is divided equally
    * among riders present on that segment.
+   *
+   * The WHOLE trip price (base fare + distance charge) is split by
+   * equivalent km, so the total collected never exceeds the solo trip
+   * price: two full-route riders on a 3,247 trip pay 1,623 each, not
+   * 2,373. The old code re-charged the full base fare (1,500) to every
+   * rider via calculateDistancePrice(equivKm), so the total grew with
+   * each joiner (a 6,000 trip became 4,000 each / 8,000 total).
    */
   _segmentBasedBreakdown(
     segmentData: SegmentData,
     passengerDistances: number[],
+    totalRoutePrice?: number,
   ): PriceBreakdown[] {
     const { totalRouteKm, passengers } = segmentData;
 
@@ -412,16 +423,22 @@ export class RouteMatcher {
       }
     }
 
-    // Total equivalent km determines each passenger's weight
+    // Total equivalent km determines each passenger's weight. The fare
+    // is their weight of the WHOLE trip price (base + distance), so a
+    // rider's share only ever goes down as more riders share the trip.
     const totalEquivKm = equivKm.reduce((a, b) => a + b, 0);
+    const totalTripPrice =
+      totalRoutePrice != null && totalRoutePrice > 0
+        ? totalRoutePrice
+        : this.calculateDistancePrice(totalRouteKm);
 
     // Calculate fare for each passenger based on their equivalent km
     return passengers.map((p, i) => {
       const myEquivKm = equivKm[i];
-      const fareShare = this.calculateDistancePrice(myEquivKm);
+      const weight = totalEquivKm > 0 ? myEquivKm / totalEquivKm : 0;
+      const fareShare = Math.floor(weight * totalTripPrice);
       const appFee = Math.floor(fareShare * this.APP_TAX_RATE);
       const passengerPrice = fareShare + appFee;
-      const weight = totalEquivKm > 0 ? myEquivKm / totalEquivKm : 0;
 
       return {
         fareShare,

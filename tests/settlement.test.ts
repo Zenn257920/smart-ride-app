@@ -19,13 +19,13 @@ function balanceOf(moves: LedgerDelta[], userId: string): number {
 }
 
 // Worked example from the review: 13.8 km ride, two full-route riders.
-// Each pays 5,197 (fare 4,950 + fee 247); the driver holds 4,950 each.
+// Each pays 4,410 (fare 4,200 + fee 210); the driver holds 4,200 each.
 const DRIVER = "driver-1";
 const RIDER_1 = "rider-1";
 const RIDER_2 = "rider-2";
-const FARE = 4950;
-const FEE = 247;
-const TOTAL = 5197;
+const FARE = 4200;
+const FEE = 210;
+const TOTAL = 4410;
 
 const PAST = new Date("2026-11-22T10:00:00.000Z");
 const FUTURE = new Date("2026-11-23T10:00:00.000Z");
@@ -102,7 +102,7 @@ describe("D1: settleRideCompletion splits rode vs no-show, moves no money", () =
 describe("D1: no double-credit — driver total after accept -> complete is unchanged", () => {
   test("direct booking: book credits the driver, complete credits nothing more", () => {
     const moves: LedgerDelta[] = [];
-    // Book: rider pays 5,197, driver credited 4,950.
+    // Book: rider pays 4,410, driver credited 4,200.
     moves.push({ userId: RIDER_1, type: "ride_payment", amount: -TOTAL });
     moves.push({ userId: DRIVER, type: "ride_earning", amount: FARE });
     expect(balanceOf(moves, DRIVER)).toBe(FARE);
@@ -119,7 +119,7 @@ describe("D1: no double-credit — driver total after accept -> complete is unch
 
   test("ride-request flow: prepay + accept credits the driver, complete adds nothing", () => {
     const moves: LedgerDelta[] = [];
-    // Create/join: each member prepays 5,197.
+    // Create/join: each member prepays 4,410.
     for (const rider of [RIDER_1, RIDER_2]) {
       moves.push({ userId: rider, type: "prepayment", amount: -TOTAL });
     }
@@ -189,7 +189,7 @@ describe("D1: no-show handling — driver keeps the fare, passenger is not refun
   });
 
   test("no-show differs from cancel: cancel refunds in full and debits the driver", () => {
-    // Same starting point (accept credited the driver 4,950), but a
+    // Same starting point (accept credited the driver 4,200), but a
     // cancel reverses it — the no-show path above does not.
     const moves: LedgerDelta[] = [
       { userId: RIDER_1, type: "prepayment", amount: -TOTAL },
@@ -259,25 +259,25 @@ describe("Admin wallet: the 5% app fee is a real ledger row (2026-12-02)", () =>
 
   test("fair-split reprice: the fee portion comes back from the admin wallet, not the driver", () => {
     // Worked example from money.ts: first rider 8,400 + 420 = 8,820;
-    // after the second rider joins, fair split is 4,950 + 247 = 5,197.
-    const split = splitRefund(8400, 420, 4950, 247);
-    expect(split).toEqual({ refundTotal: 3623, farePortion: 3450, feePortion: 173 });
+    // after the second rider joins, fair split is 4,200 + 210 = 4,410.
+    const split = splitRefund(8400, 420, 4200, 210);
+    expect(split).toEqual({ refundTotal: 4410, farePortion: 4200, feePortion: 210 });
     const moves = fairSplitRefundDeltas(RIDER_1, DRIVER, split, false, ADMIN);
     expect(moves).toEqual([
-      { userId: RIDER_1, type: "refund", amount: 3623 },
-      { userId: DRIVER, type: "adjustment", amount: -3450 },
-      { userId: ADMIN, type: "app_fee", amount: -173 },
+      { userId: RIDER_1, type: "refund", amount: 4410 },
+      { userId: DRIVER, type: "adjustment", amount: -4200 },
+      { userId: ADMIN, type: "app_fee", amount: -210 },
     ]);
-    // End to end: rider-1 paid 8,820, got 3,623 back, keeps a 5,197 ride;
-    // the driver holds 4,950 and the admin holds 247.
+    // End to end: rider-1 paid 8,820, got 4,410 back, keeps a 4,410 ride;
+    // the driver holds 4,200 and the admin holds 210.
     const ledger: LedgerDelta[] = [
       { userId: RIDER_1, type: "ride_payment", amount: -8820 },
       { userId: DRIVER, type: "ride_earning", amount: 8400 },
       { userId: ADMIN, type: "app_fee", amount: 420 },
       ...moves,
     ];
-    expect(balanceOf(ledger, RIDER_1)).toBe(-5197);
-    expect(balanceOf(ledger, DRIVER)).toBe(4950);
-    expect(balanceOf(ledger, ADMIN)).toBe(247);
+    expect(balanceOf(ledger, RIDER_1)).toBe(-4410);
+    expect(balanceOf(ledger, DRIVER)).toBe(4200);
+    expect(balanceOf(ledger, ADMIN)).toBe(210);
   });
 });

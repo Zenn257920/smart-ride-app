@@ -59,9 +59,9 @@ export interface RefundSplit {
  *
  * Worked example from the review (13.8 km, base 8,400, two full-route
  * riders): first rider was 8,400 fare + 420 fee = 8,820; fair split is
- * 4,950 fare + 247 fee = 5,197. Refund 3,623 = 3,450 fare + 173 fee.
- * The old code debited the driver the whole 3,623, leaving the driver
- * 173 MMK short; the correct driver debit is 3,450.
+ * 4,200 fare + 210 fee = 4,410. Refund 4,410 = 4,200 fare + 210 fee.
+ * The old code debited the driver the whole 4,410, leaving the driver
+ * 210 MMK short; the correct driver debit is 4,200.
  */
 export function splitRefund(
   oldFareShare: number,
@@ -381,9 +381,9 @@ export function settleRideCompletion(
 //     as late-cancel compensation for the held seat.
 //       refund = floor(fareShare / 2) + appFee
 //       driver debit = floor(fareShare / 2)   (driver keeps fare - that)
-//     Worked example (fare 4,950 + fee 247 = 5,197): the passenger gets
-//     2,475 + 247 = 2,722 back, the driver is debited 2,475 and keeps
-//     2,475. Passenger net loss = driver net gain = 2,475 — the ledger
+//     Worked example (fare 4,200 + fee 210 = 4,410): the passenger gets
+//     2,100 + 210 = 2,310 back, the driver is debited 2,100 and keeps
+//     2,100. Passenger net loss = driver net gain = 2,100 — the ledger
 //     stays consistent, and the fee is never a driver debit (A2 rule).
 //   * After departure: NO cancellation at all. The ride should be
 //     completed (D1), not cancelled — a departed ride's bookings are
