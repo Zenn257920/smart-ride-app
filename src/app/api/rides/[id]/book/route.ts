@@ -20,18 +20,20 @@
  * full route, exactly as search treats a booking's passengers.
  *
  * e-wallet: totalPrice is deducted from the passenger ledger
- * ('ride_payment') and driverPayment is credited to the driver
- * ('ride_earning'). Cash: no ledger moves, booking only.
- * No app-owner ledger row is created — commission lives in app_fee.
+ * ('ride_payment'), driverPayment is credited to the driver
+ * ('ride_earning') and the 5% app fee is credited to the admin wallet
+ * ('app_fee', see src/lib/admin-wallet). Cash: no ledger moves,
+ * booking only — the fee on a cash fare is waived, not collected.
  *
  * When a 2nd+ rider joins, the fair segment split is recomputed over ALL
  * confirmed passengers (the same breakdowns that priced this booking)
  * and earlier e-wallet riders are refunded the difference (ledger
  * 'refund' + booking totalPrice/fareShare/app_fee/driverPayment
  * updated). The driver is debited ONLY the fare portion of each refund
- * (see splitRefund in src/lib/money) — never the app-fee part — and
- * driverPayment is updated to the new fareShare so a later cancel
- * debits exactly what the driver still holds.
+ * (see splitRefund in src/lib/money) — never the app-fee part — the
+ * admin wallet is debited the fee portion back, and driverPayment is
+ * updated to the new fareShare so a later cancel debits exactly what
+ * the driver still holds.
  *
  * A3 race guards (Neon HTTP driver has no transactions):
  * - The seat is taken by a GUARDED update:
@@ -73,6 +75,7 @@ import {
   type StoredResponse,
 } from "@/lib/idempotency";
 import { dbIdempotencyStore } from "@/lib/idempotency-db";
+import { getAdminUserId } from "@/lib/admin-wallet";
 import { routeMatcher } from "@/lib/matching";
 import {
   fairSplitRefundDeltas,
@@ -292,6 +295,9 @@ async function doBook(
       .where(eq(rides.id, rideId));
 
   let booking: typeof bookings.$inferSelect;
+  // The admin wallet owner for the 5% fee (null when no admin account
+  // exists yet — then the fee credit is skipped, see below).
+  const adminId = await getAdminUserId();
   try {
     // 1. Money moves.
     if (!isCash) {
@@ -309,6 +315,18 @@ async function doBook(
         description: `ခရီးသည်ခ ${fareShare.toLocaleString()} ကျပ် ရရှိ (App အခွန် ${appFee.toLocaleString()} ကျပ် နုတ်)`,
         referenceId: rideId,
       });
+      // The 5% app fee goes to the admin wallet, credited at the same
+      // moment as the driver. No admin account yet (fresh database) →
+      // skip: the fee stays implicit for this booking, as before.
+      if (adminId && appFee > 0) {
+        await addTransaction({
+          userId: adminId,
+          type: "app_fee",
+          amount: appFee,
+          description: `App အခွန် ${appFee.toLocaleString()} ကျပ် ရရှိ (5%)`,
+          referenceId: rideId,
+        });
+      }
     }
 
     // 2. Booking row.
@@ -398,6 +416,7 @@ async function doBook(
           ride.driverId,
           split,
           false,
+          adminId,
         )) {
           await addTransaction({
             userId: delta.userId,
@@ -406,7 +425,9 @@ async function doBook(
             description:
               delta.type === "refund"
                 ? `↩ ခရီးသည်အသစ် ပါဝင်လာ၍ ပြန်အမ်းငွေ ${split.refundTotal.toLocaleString()} ကျပ် (${oldBooking.totalPrice.toLocaleString()} → ${newAmounts.totalPrice.toLocaleString()})`
-                : `↩ Since new Passenger Joined — ${split.farePortion.toLocaleString()} Kyats Refund`,
+                : delta.type === "app_fee"
+                  ? `↩ ခရီးသည်အသစ် ပါဝင်လာ၍ App အခွန် ပြန်အမ်းငွေ ${split.feePortion.toLocaleString()} ကျပ်`
+                  : `↩ Since new Passenger Joined — ${split.farePortion.toLocaleString()} Kyats Refund`,
             referenceId: rideId,
           });
         }

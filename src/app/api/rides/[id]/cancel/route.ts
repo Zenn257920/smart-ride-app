@@ -13,6 +13,7 @@ import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, rides } from "@/db/schema";
 import { getSessionUser, jsonError } from "@/lib/api-helpers";
+import { getAdminUserId } from "@/lib/admin-wallet";
 import { cancelBookingDeltasForPolicy, cancelPolicy, passengerRefundForPolicy } from "@/lib/money";
 import { addTransaction } from "@/lib/wallet";
 import { notifyUser } from "@/lib/notify";
@@ -79,6 +80,7 @@ export async function POST(
   }
 
   const refunded: Array<{ passengerId: string; refund: number }> = [];
+  const adminId = await getAdminUserId();
   for (const booking of confirmed) {
     await db
       .update(bookings)
@@ -89,9 +91,10 @@ export async function POST(
       // D6: passenger gets the policy refund; the cancelling driver is
       // debited the FULL driverPayment on a late cancel (keeps nothing)
       // and exactly driverPayment on a free cancel (see
-      // cancelBookingDeltasForPolicy with canceller "driver").
+      // cancelBookingDeltasForPolicy with canceller "driver"). The
+      // admin wallet is debited the full appFee back in both cases.
       const refund = passengerRefundForPolicy(booking, policy);
-      for (const delta of cancelBookingDeltasForPolicy(booking, ride.driverId, policy, "driver")) {
+      for (const delta of cancelBookingDeltasForPolicy(booking, ride.driverId, policy, "driver", adminId)) {
         await addTransaction({
           userId: delta.userId,
           type: delta.type,
@@ -101,9 +104,11 @@ export async function POST(
               ? policy.kind === "partial"
                 ? `Ride cancelled by driver — late-cancel partial refund ${refund.toLocaleString()} Kyats (half fare + full app fee)`
                 : `Ride cancelled by driver — refund ${booking.totalPrice.toLocaleString()} Kyats`
-              : policy.kind === "partial"
-                ? `Cancelled passenger refund ${booking.driverPayment.toLocaleString()} ကျပ် (driver keeps nothing on a late driver cancel)`
-                : `Cancelled passenger refund ${booking.driverPayment.toLocaleString()} ကျပ်`,
+              : delta.type === "app_fee"
+                ? `Ride cancelled by driver — App အခွန် ပြန်အမ်းငွေ ${booking.appFee.toLocaleString()} ကျပ်`
+                : policy.kind === "partial"
+                  ? `Cancelled passenger refund ${booking.driverPayment.toLocaleString()} ကျပ် (driver keeps nothing on a late driver cancel)`
+                  : `Cancelled passenger refund ${booking.driverPayment.toLocaleString()} ကျပ်`,
           referenceId: rideId,
         });
       }

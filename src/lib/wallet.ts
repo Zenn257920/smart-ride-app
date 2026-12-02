@@ -4,8 +4,12 @@
  * The wallet_transactions table is the source of truth for balances — there
  * is NO balance column anywhere. Balance = SUM(amount) over rows with
  * status 'completed'. Amounts are signed: money in is positive, money out
- * is negative. No app-owner ledger rows are ever created; the app's 5%
- * commission lives only in booking.app_fee / request_passengers.app_fee.
+ * is negative. The app's 5% commission IS a ledger row now (2026-12-02):
+ * type 'app_fee' on the admin account's wallet (see src/lib/admin-wallet)
+ * — credited when the driver is paid, debited back on cancel / reprice
+ * refunds. Cash fares still move no wallet money at all (see the cash
+ * section in src/lib/money): the fee on a cash fare is waived, not
+ * collected.
  */
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -18,7 +22,8 @@ export type WalletTxType =
   | "ride_earning"
   | "prepayment"
   | "refund"
-  | "adjustment";
+  | "adjustment"
+  | "app_fee";
 
 export type WalletTxStatus = "completed" | "pending" | "failed";
 

@@ -11,11 +11,13 @@
  *
  * Money (A1 fix): members already paid their prepayment when
  * creating/joining the request, so accept moves no passenger money —
- * but it DOES credit the driver fareShare per member ('ride_earning').
- * Before this fix the driver was never credited here while both cancel
- * routes debited -driverPayment as if paid, so cancelling an
- * accepted-request ride drove the driver's balance negative. Now the
- * cancel paths reverse exactly what accept credited (see src/lib/money).
+ * but it DOES credit the driver fareShare per member ('ride_earning')
+ * and the admin appFee per member ('app_fee' on the admin wallet,
+ * see src/lib/admin-wallet). Before this fix the driver was never
+ * credited here while both cancel routes debited -driverPayment as if
+ * paid, so cancelling an accepted-request ride drove the driver's
+ * balance negative. Now the cancel paths reverse exactly what accept
+ * credited (see src/lib/money).
  */
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
@@ -27,9 +29,10 @@ import {
   rides,
 } from "@/db/schema";
 import { getSessionUser, jsonError, requireDriver, requireRole } from "@/lib/api-helpers";
+import { getAdminUserId } from "@/lib/admin-wallet";
 import { routeMatcher } from "@/lib/matching";
 import { serializeRideRequest } from "@/lib/ride-request-privacy";
-import { acceptDriverDeltas } from "@/lib/money";
+import { acceptDriverDeltas, acceptFeeDeltas } from "@/lib/money";
 import { notifyUser } from "@/lib/notify";
 import { addTransaction } from "@/lib/wallet";
 
@@ -142,9 +145,8 @@ export async function POST(
   }
 
   // A1: credit the driver the fare part of each member's prepaid amount.
-  // The 5% app fee stays with the app (it was collected in the
-  // prepayment); the driver is credited fareShare only, matching
-  // booking.driverPayment, so a later cancel reverses exactly this.
+  // The 5% app fee goes to the admin wallet at the same moment, so a
+  // later cancel reverses exactly what accept credited for both.
   for (const delta of acceptDriverDeltas(
     sessionUser.id,
     createdBookings.map((b) => b.fareShare),
@@ -154,6 +156,19 @@ export async function POST(
       type: delta.type,
       amount: delta.amount,
       description: `ခရီးသည်ခ ${delta.amount.toLocaleString()} ကျပ် ရရှိ (ride request လက်ခံခြင်း)`,
+      referenceId: ride.id,
+    });
+  }
+  const adminId = await getAdminUserId();
+  for (const delta of acceptFeeDeltas(
+    adminId,
+    createdBookings.map((b) => b.appFee),
+  )) {
+    await addTransaction({
+      userId: delta.userId,
+      type: delta.type,
+      amount: delta.amount,
+      description: `App အခွန် ${delta.amount.toLocaleString()} ကျပ် ရရှိ (ride request လက်ခံခြင်း)`,
       referenceId: ride.id,
     });
   }

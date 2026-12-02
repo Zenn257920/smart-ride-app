@@ -180,6 +180,49 @@ describe("D6: cancelBookingDeltasForPolicy — ledger stays consistent", () => {
   });
 });
 
+describe("D6: admin wallet — the fee is debited back on every cancel (2026-12-02)", () => {
+  const ADMIN = "admin-1";
+
+  test("free cancel: admin gives the full fee back, driver and passenger return to 0", () => {
+    const moves = cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "free" }, "passenger", ADMIN);
+    expect(moves).toEqual([
+      { userId: RIDER_1, type: "refund", amount: TOTAL },
+      { userId: DRIVER, type: "adjustment", amount: -FARE },
+      { userId: ADMIN, type: "app_fee", amount: -FEE },
+    ]);
+  });
+
+  test("late passenger cancel: admin gives the full fee back, driver keeps half the fare", () => {
+    const moves = cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "partial" }, "passenger", ADMIN);
+    expect(moves).toEqual([
+      { userId: RIDER_1, type: "refund", amount: 2722 },
+      { userId: DRIVER, type: "adjustment", amount: -2475 },
+      { userId: ADMIN, type: "app_fee", amount: -FEE },
+    ]);
+  });
+
+  test("late driver cancel: admin gives the full fee back, driver keeps nothing", () => {
+    const moves = cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "partial" }, "driver", ADMIN);
+    expect(moves).toEqual([
+      { userId: RIDER_1, type: "refund", amount: 2722 },
+      { userId: DRIVER, type: "adjustment", amount: -FARE },
+      { userId: ADMIN, type: "app_fee", amount: -FEE },
+    ]);
+  });
+
+  test("no admin account: no fee row, passenger and driver moves unchanged", () => {
+    expect(cancelBookingDeltasForPolicy(booking, DRIVER, { kind: "free" }, "passenger", null)).toEqual([
+      { userId: RIDER_1, type: "refund", amount: TOTAL },
+      { userId: DRIVER, type: "adjustment", amount: -FARE },
+    ]);
+  });
+
+  test("cash cancel with an admin: still no ledger moves at all", () => {
+    const cash = { ...booking, paymentMethod: "cash" };
+    expect(cancelBookingDeltasForPolicy(cash, DRIVER, { kind: "free" }, "passenger", ADMIN)).toEqual([]);
+  });
+});
+
 describe("A4: isRateableBooking — only completed bookings on completed rides", () => {
   test("completed booking + completed ride is rateable", () => {
     expect(isRateableBooking("completed", "completed")).toEqual({ ok: true });

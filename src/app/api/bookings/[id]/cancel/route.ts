@@ -17,6 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, rides } from "@/db/schema";
 import { getSessionUser, jsonError } from "@/lib/api-helpers";
+import { getAdminUserId } from "@/lib/admin-wallet";
 import { cancelBookingDeltasForPolicy, cancelPolicy, passengerRefundForPolicy } from "@/lib/money";
 import { addTransaction } from "@/lib/wallet";
 import { notifyUser } from "@/lib/notify";
@@ -101,7 +102,8 @@ export async function POST(
     // refunded fare part (see cancelBookingDeltasForPolicy).
     refunded = passengerRefundForPolicy(booking, policy);
     if (ride) {
-      for (const delta of cancelBookingDeltasForPolicy(booking, ride.driverId, policy, "passenger")) {
+      const adminId = await getAdminUserId();
+      for (const delta of cancelBookingDeltasForPolicy(booking, ride.driverId, policy, "passenger", adminId)) {
         await addTransaction({
           userId: delta.userId,
           type: delta.type,
@@ -111,9 +113,11 @@ export async function POST(
               ? policy.kind === "partial"
                 ? `Late ride cancel — partial refund ${refunded.toLocaleString()} Kyats (half fare + full app fee)`
                 : `Ride Cancle Refund ${booking.totalPrice.toLocaleString()} Kyats`
-              : policy.kind === "partial"
-                ? `Late cancel — passenger refunded ${refunded.toLocaleString()} ကျပ်, driver keeps the other half of the fare`
-                : `Cancled Passenger refund ${booking.driverPayment.toLocaleString()} ကျပ်`,
+              : delta.type === "app_fee"
+                ? `Ride cancel — App အခွန် ပြန်အမ်းငွေ ${booking.appFee.toLocaleString()} ကျပ်`
+                : policy.kind === "partial"
+                  ? `Late cancel — passenger refunded ${refunded.toLocaleString()} ကျပ်, driver keeps the other half of the fare`
+                  : `Cancled Passenger refund ${booking.driverPayment.toLocaleString()} ကျပ်`,
           referenceId: booking.rideId,
         });
       }

@@ -10,11 +10,13 @@
  * Ledger invariants (balance = SUM(wallet_transactions.amount)):
  * - A passenger's totalPrice = fareShare + appFee (5%). The driver is
  *   credited ONLY the fareShare ('ride_earning'); the 5% app fee is
- *   never credited to anyone — it is recorded per booking in
- *   bookings.app_fee and is the app's implicit take. There is no
- *   app/system user row, and wallet_transactions.user_id FKs to
- *   user.id, so no ledger row can own the fee. The fee is therefore
- *   tracked implicitly, never as a driver debit.
+ *   credited to the ADMIN wallet ('app_fee', see src/lib/admin-wallet)
+ *   at the same moment the driver is paid — book time for a direct
+ *   booking, accept time for a ride request. When a fee is refunded to
+ *   a passenger (cancel, fair-split reprice) the admin wallet is
+ *   debited the same fee portion back, so the admin balance always
+ *   equals the fees the app has actually kept. Cash fares move no
+ *   wallet money at all, so no fee is ever credited for them.
  * - Every driver debit on a refund / cancel MUST be the fare portion
  *   only (see splitRefund). Debiting the full totalPrice short-changes
  *   the driver by the fee portion (A2: 173 MMK on the worked example).
@@ -23,10 +25,12 @@
  *   it (see repricedBookingAmounts); the cancel routes debit exactly
  *   driverPayment, so a stale value would over-debit the driver.
  * - At ride-request accept the driver is credited fareShare per member
- *   (A1). Members already paid totalPrice as 'prepayment' when
- *   creating/joining, so accept moves no passenger money — it only
- *   releases the fare part to the driver. Cancel then reverses exactly
- *   what accept credited, so accept-then-cancel leaves the driver at 0.
+ *   (A1) and the admin is credited appFee per member. Members already
+ *   paid totalPrice as 'prepayment' when creating/joining, so accept
+ *   moves no passenger money — it only releases the fare part to the
+ *   driver and the fee part to the admin. Cancel then reverses exactly
+ *   what accept credited, so accept-then-cancel leaves the driver AND
+ *   the admin at 0 for that booking.
  */
 
 import type { WalletTxType } from "./wallet";
@@ -93,11 +97,32 @@ export function acceptDriverDeltas(
 }
 
 /**
+ * Admin fee credit at ride-request accept (2026-12-02): +appFee per
+ * member ('app_fee' on the admin wallet). Pairs with
+ * acceptDriverDeltas — the fee part of the same prepaid amounts.
+ * Zero/negative fees are skipped. The caller passes null when no admin
+ * account exists yet; then no fee rows are produced and the fee stays
+ * implicit for those bookings, exactly as before this change.
+ */
+export function acceptFeeDeltas(
+  adminId: string | null,
+  appFees: number[],
+): LedgerDelta[] {
+  if (!adminId) return [];
+  return appFees
+    .filter((f) => f > 0)
+    .map((amount) => ({ userId: adminId, type: "app_fee" as const, amount }));
+}
+
+/**
  * Ledger deltas for cancelling one confirmed booking: the passenger is
  * refunded the full totalPrice, the driver is debited exactly
  * driverPayment — which, by the driverPayment invariant above, is the
- * fareShare the driver was credited at book/accept time. Cash bookings
- * move no wallet money, so they produce no deltas.
+ * fareShare the driver was credited at book/accept time. The admin
+ * wallet is debited the full appFee back (the fee was credited to it
+ * when the driver was paid). Cash bookings move no wallet money, so
+ * they produce no deltas. Pass adminId as null when no admin account
+ * exists — then no fee row is produced.
  */
 export function cancelBookingDeltas(
   booking: {
@@ -105,34 +130,46 @@ export function cancelBookingDeltas(
     totalPrice: number;
     driverPayment: number;
     paymentMethod: string;
+    appFee?: number;
   },
   driverId: string,
+  adminId?: string | null,
 ): LedgerDelta[] {
   if (booking.paymentMethod === "cash") return [];
-  return [
+  const deltas: LedgerDelta[] = [
     { userId: booking.passengerId, type: "refund" as const, amount: booking.totalPrice },
     { userId: driverId, type: "adjustment" as const, amount: -booking.driverPayment },
   ];
+  if (adminId && (booking.appFee ?? 0) > 0) {
+    deltas.push({ userId: adminId, type: "app_fee" as const, amount: -booking.appFee! });
+  }
+  return deltas;
 }
 
 /**
  * Ledger deltas for a fair-split refund to an earlier rider (a new
  * rider joined and the earlier rider's share dropped): the passenger
  * gets the full refundTotal back, the driver is debited ONLY the fare
- * portion — never the fee portion. Cash riders produce no deltas
- * (their booking amounts are still repriced by the caller).
+ * portion — never the fee portion — and the admin wallet is debited
+ * the fee portion back. Cash riders produce no deltas (their booking
+ * amounts are still repriced by the caller).
  */
 export function fairSplitRefundDeltas(
   passengerId: string,
   driverId: string,
   split: RefundSplit,
   isCash: boolean,
+  adminId?: string | null,
 ): LedgerDelta[] {
   if (isCash || split.refundTotal <= 0) return [];
-  return [
+  const deltas: LedgerDelta[] = [
     { userId: passengerId, type: "refund" as const, amount: split.refundTotal },
     { userId: driverId, type: "adjustment" as const, amount: -split.farePortion },
   ];
+  if (adminId && split.feePortion > 0) {
+    deltas.push({ userId: adminId, type: "app_fee" as const, amount: -split.feePortion });
+  }
+  return deltas;
 }
 
 /**
@@ -226,11 +263,11 @@ export function multiSeatAmounts(
 //     - Accept-then-cancel therefore nets the driver to exactly 0.
 //   Completion (this section):
 //     - The driver was ALREADY credited at book/accept time for every
-//       e-wallet booking, so completion credits NOTHING — a second
+//       e-wallet booking (and the admin was credited the app fee at
+//       the same time), so completion credits NOTHING — a second
 //       credit here would double-pay the driver. Completion is a status
 //       transition only: ride open/full -> completed, each confirmed
-//       booking -> completed. The 5% app fee stays where it always was:
-//       recorded per booking in bookings.app_fee, never a ledger row.
+//       booking -> completed.
 //     - Cash bookings: still no ledger move at completion — the cash
 //       was collected (or not) in person, outside the ledger.
 //     - No-show: a passenger who did not show is NOT refunded — the
@@ -355,7 +392,9 @@ export function settleRideCompletion(
 //     partial refund as above, but the driver is debited the FULL
 //     driverPayment — the driver is the canceller, so they keep none
 //     of the fare. The retained fare half is forfeited (it joins the
-//     app's implicit take, like the fee — no ledger row owns it).
+//     app's implicit take — no ledger row owns it, unlike the fee,
+//     which lives on the admin wallet). The admin wallet is debited
+//     the full appFee back in every cancel, free or partial.
 //   * Cash bookings: no ledger moves under any policy — no money ever
 //     moved through the wallet, so there is nothing to refund or debit.
 //     The policy (free / partial / not allowed) still applies to the
@@ -433,13 +472,15 @@ export function partialCancelRefund(
  * Ledger deltas for cancelling one confirmed booking under a policy.
  *
  * - kind "free": identical to cancelBookingDeltas — passenger +totalPrice,
- *   driver -driverPayment.
+ *   driver -driverPayment, admin -appFee.
  * - kind "partial", canceller "passenger": passenger gets the partial
  *   refund (half fare + full fee), driver is debited only the refunded
- *   fare half and keeps the rest.
+ *   fare half and keeps the rest, admin is debited the full appFee.
  * - kind "partial", canceller "driver": passenger gets the SAME partial
  *   refund, but the driver is debited the FULL driverPayment — the
- *   cancelling driver keeps nothing.
+ *   cancelling driver keeps nothing — and the admin is debited the
+ *   full appFee. The retained fare half stays implicit (no ledger row
+ *   owns it), exactly as before the admin wallet existed.
  * - cash bookings: no deltas under any policy.
  *
  * The caller is responsible for the departure gate (cancelPolicy) and
@@ -457,21 +498,30 @@ export function cancelBookingDeltasForPolicy(
   driverId: string,
   policy: { kind: "free" | "partial" },
   canceller: "passenger" | "driver",
+  adminId?: string | null,
 ): LedgerDelta[] {
   if (booking.paymentMethod === "cash") return [];
+  const deltas: LedgerDelta[] = [];
   if (policy.kind === "free") {
-    return [
+    deltas.push(
       { userId: booking.passengerId, type: "refund" as const, amount: booking.totalPrice },
       { userId: driverId, type: "adjustment" as const, amount: -booking.driverPayment },
-    ];
+    );
+  } else {
+    const partial = partialCancelRefund(booking.fareShare, booking.appFee);
+    const driverDebit =
+      canceller === "driver" ? booking.driverPayment : partial.refundedFare;
+    deltas.push(
+      { userId: booking.passengerId, type: "refund" as const, amount: partial.refundTotal },
+      { userId: driverId, type: "adjustment" as const, amount: -driverDebit },
+    );
   }
-  const partial = partialCancelRefund(booking.fareShare, booking.appFee);
-  const driverDebit =
-    canceller === "driver" ? booking.driverPayment : partial.refundedFare;
-  return [
-    { userId: booking.passengerId, type: "refund" as const, amount: partial.refundTotal },
-    { userId: driverId, type: "adjustment" as const, amount: -driverDebit },
-  ];
+  // The passenger is refunded the FULL app fee on every cancel (free
+  // and partial alike), so the admin wallet gives the full fee back.
+  if (adminId && booking.appFee > 0) {
+    deltas.push({ userId: adminId, type: "app_fee" as const, amount: -booking.appFee });
+  }
+  return deltas;
 }
 
 /** The amount the passenger is refunded for a cancel under a policy (0 for cash). */
@@ -498,7 +548,8 @@ export function passengerRefundForPolicy(
 // TRACKED: bookings.app_fee still records the 5% figure for display
 // (so totalPrice == fareShare + appFee still holds and the passenger
 // sees the same price as an e-wallet rider), but no ledger row ever
-// owns it, nobody is credited or debited it, and the driver simply
+// owns it — not the driver's, and NOT the admin wallet's either —
+// nobody is credited or debited it, and the driver simply
 // collects the full totalPrice in cash in person — including the fee
 // portion, which the app does not collect in v1. If a future version
 // wants the app to take its cut on cash fares, that needs a settlement

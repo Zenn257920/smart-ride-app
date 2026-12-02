@@ -65,6 +65,21 @@ interface LedgerRow {
   userEmail?: string | null;
 }
 
+interface FeeSummary {
+  balance: number;
+  collected: number;
+  refunded: number;
+  count: number;
+  transactions: Array<{
+    id: string;
+    amount: number;
+    description: string;
+    referenceId: string | null;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
 /**
  * /admin — the admin portal (2026-11-23).
  *
@@ -82,6 +97,7 @@ export default function AdminPage() {
   const [topups, setTopups] = useState<Topup[]>([]);
   const [drivers, setDrivers] = useState<DriverRow[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
+  const [fees, setFees] = useState<FeeSummary | null>(null);
   const [settings, setSettings] = useState<PaymentSetting[]>([]);
   const [drafts, setDrafts] = useState<Record<string, SettingDraft>>({});
   const [loading, setLoading] = useState(true);
@@ -114,15 +130,17 @@ export default function AdminPage() {
         router.replace("/admin/login");
         return;
       }
-      const [t, d, l, s] = await Promise.all([
+      const [t, d, l, s, f] = await Promise.all([
         apiFetch<{ topups?: Topup[] }>("/api/admin/topups"),
         apiFetch<{ drivers?: DriverRow[] }>("/api/admin/drivers"),
         apiFetch<{ transactions?: LedgerRow[] }>("/api/admin/ledger"),
         apiFetch<{ settings?: PaymentSetting[] }>("/api/admin/payment-settings"),
+        apiFetch<FeeSummary>("/api/admin/fees"),
       ]);
       setTopups(t.topups ?? []);
       setDrivers(d.drivers ?? []);
       setLedger(l.transactions ?? []);
+      setFees(f);
       const loaded = s.settings ?? [];
       setSettings(loaded);
       setDrafts((prev) => {
@@ -252,6 +270,57 @@ export default function AdminPage() {
             );
           })}
         </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-lg font-medium">App fees</h2>
+        <p className="section-sub">The 5% app fee on e-wallet rides, collected into the admin wallet when the driver is paid and given back when a ride is cancelled or repriced. Cash rides pay no fee.</p>
+        {fees ? (
+          <>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="card">
+                <p className="text-sm text-forest/60 dark:text-mint/60">Balance</p>
+                <p className="mt-1 text-xl font-semibold">{fmtMMK(fees.balance)}</p>
+              </div>
+              <div className="card">
+                <p className="text-sm text-forest/60 dark:text-mint/60">Collected</p>
+                <p className="mt-1 text-xl font-semibold">{fmtMMK(fees.collected)}</p>
+              </div>
+              <div className="card">
+                <p className="text-sm text-forest/60 dark:text-mint/60">Refunded back</p>
+                <p className="mt-1 text-xl font-semibold">{fmtMMK(fees.refunded)}</p>
+              </div>
+            </div>
+            {fees.transactions.length === 0 ? (
+              <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">No app-fee transactions yet.</p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead>
+                    <tr className="border-b border-forest/10 text-left dark:border-mint/10">
+                      <th className="py-2 pr-2 font-medium">Amount</th>
+                      <th className="py-2 pr-2 font-medium">Description</th>
+                      <th className="py-2 font-medium">When</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fees.transactions.map((row) => (
+                      <tr key={row.id} className="border-b border-forest/5 dark:border-mint/5">
+                        <td className={`py-2 pr-2 font-medium ${row.amount >= 0 ? "text-forest dark:text-mint" : "text-red-700 dark:text-red-300"}`}>
+                          {row.amount >= 0 ? "+" : "−"}{fmtMMK(Math.abs(row.amount))}
+                        </td>
+                        <td className="py-2 pr-2">{row.description}</td>
+                        <td className="py-2">{row.createdAt ? new Date(row.createdAt).toLocaleString() : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">Loading app fees…</p>
+        )}
       </section>
 
       <section className="mt-10">
