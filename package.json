@@ -15,6 +15,8 @@
     "@neondatabase/serverless": "^1.2.1",
     "better-auth": "^1.7.27",
     "drizzle-orm": "^0.45.4",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.77.0",
     "next": "15.5.29",
@@ -39,10 +41,5 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^3.2.7"
-  },
-  "allowScripts": {
-    "esbuild@0.18.20": true,
-    "esbuild@0.25.12": true,
-    "esbuild@0.28.2": true
   }
 }

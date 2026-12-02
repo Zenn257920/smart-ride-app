@@ -616,6 +616,14 @@ const en: Record<string, string> = {
   "bell.empty": "No notifications yet.",
   "bell.fallback": "Notification",
 
+  // Web push (FCM)
+  "push.enable": "Enable push notifications",
+  "push.enabling": "Enabling…",
+  "push.enabled": "Push notifications on",
+  "push.denied":
+    "Notifications are blocked — allow them in your browser settings to get ride updates.",
+  "push.error": "Couldn't turn on notifications. Try again.",
+
   // Theme toggle
   "theme.toLight": "Switch to light mode",
   "theme.toDark": "Switch to dark mode",
@@ -1225,6 +1233,14 @@ const my: Record<string, string> = {
   "bell.markAll": "အားလုံး ဖတ်ပြီးကြောင်း မှတ်မယ်",
   "bell.empty": "အသိပေးချက် မရှိသေးပါ။",
   "bell.fallback": "အသိပေးချက်",
+
+  // Web push (FCM)
+  "push.enable": "Push အသိပေးချက်များ ဖွင့်မယ်",
+  "push.enabling": "ဖွင့်နေသည်…",
+  "push.enabled": "Push အသိပေးချက်များ ဖွင့်ထားသည်",
+  "push.denied":
+    "အသိပေးချက်များ ပိတ်ထားသည် — ခရီးစဉ် အပ်ဒိတ်များ ရရန် ဘရောက်ဆာ ဆက်တင်တွင် ခွင့်ပြုပေးပါ။",
+  "push.error": "အသိပေးချက်များ ဖွင့်၍ မရပါ။ ထပ်ကြိုးစားကြည့်ပါ။",
 
   // Theme toggle
   "theme.toLight": "အလင်းပုံစံသို့ ပြောင်းမယ်",

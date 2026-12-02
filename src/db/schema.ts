@@ -264,6 +264,35 @@ export const notifications = pgTable("notifications", {
   index("notifications_read_idx").on(t.read),
 ]);
 
+// ---------------------------------------------------------------------------
+// FCM web push tokens (2026-12-02).
+//
+// One row per browser/device that enabled push: the FCM token Firebase
+// gives the browser, owned by the user who was signed in when it was
+// registered. A user with two phones has two rows; re-registering the
+// same token moves it to the latest user (upsert on token).
+// Tokens go stale when a browser unregisters or the app is removed —
+// sendPushToUser (src/lib/push.ts) deletes tokens FCM rejects.
+// The table is created by `drizzle-kit push` — it is NOT in the live
+// DB yet; apply it when this code is deployed (see
+// FIREBASE_PUSH_SETUP.md). Until the table exists, POST /api/push/token
+// 500s and the enable button shows its error state; in-app
+// notifications are unaffected.
+// ---------------------------------------------------------------------------
+
+export const pushTokens = pgTable("push_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  // C5: sending a push looks up tokens by user.
+  index("push_tokens_user_id_idx").on(t.userId),
+]);
+
 export const ratings = pgTable("ratings", {
   id: uuid("id").primaryKey().defaultRandom(),
   bookingId: uuid("booking_id")

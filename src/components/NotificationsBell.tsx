@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, asArray, fmtTime, type NotificationLike } from "@/lib/api";
+import { onForegroundPush } from "@/lib/push-client";
 import { Bell } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import PushEnableButton from "@/components/PushEnableButton";
 
 export default function NotificationsBell() {
   const { t } = useLanguage();
@@ -25,7 +27,13 @@ export default function NotificationsBell() {
   useEffect(() => {
     load();
     const t = setInterval(load, 30000);
-    return () => clearInterval(t);
+    // A push that arrives while the app is open reloads the list
+    // immediately instead of waiting for the next 30s poll.
+    const stopPush = onForegroundPush(load);
+    return () => {
+      clearInterval(t);
+      stopPush();
+    };
   }, []);
 
   useEffect(() => {
@@ -82,6 +90,9 @@ export default function NotificationsBell() {
                 </div>
               ))
             )}
+          </div>
+          <div className="border-t border-forest/10 px-4 py-3 dark:border-mint/10">
+            <PushEnableButton />
           </div>
         </div>
       ) : null}
