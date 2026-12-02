@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "@/lib/auth-client";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationsBell from "@/components/NotificationsBell";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * The admin panel's own shell — a minimal dark-green header with no
@@ -19,6 +20,7 @@ import NotificationsBell from "@/components/NotificationsBell";
  * route still enforce the admin flag server-side (requireAdmin).
  */
 export default function AdminShell() {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const { data: session } = useSession();
   const user = session?.user;
@@ -59,7 +61,7 @@ export default function AdminShell() {
               onClick={handleSignOut}
               className="rounded-full px-3 py-2 text-sm text-mint/90 hover:bg-white/10 hover:text-white"
             >
-              Logout
+              {t("nav.logout")}
             </button>
           ) : null}
         </div>

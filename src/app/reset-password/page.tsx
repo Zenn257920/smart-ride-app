@@ -4,14 +4,16 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { useLanguage } from "@/lib/i18n";
 
 export default function ResetPasswordPage() {
+  const { t } = useLanguage();
   return (
     <div className="page-wrap max-w-md">
       <Suspense
         fallback={
           <div className="card">
-            <p className="section-sub">ဖွင့်နေသည်…</p>
+            <p className="section-sub">{t("auth.loading")}</p>
           </div>
         }
       >
@@ -24,6 +26,7 @@ export default function ResetPasswordPage() {
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
   // useSearchParams() can return null (e.g. during static prerender),
   // so guard both reads — Vercel's build type-check rejects the
   // unguarded `.get()` calls even though local tsc let them through.
@@ -32,7 +35,7 @@ function ResetPasswordForm() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState(
-    linkError ? "This reset link is invalid or has expired." : "",
+    linkError ? t("auth.invalidLink") : "",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -43,11 +46,11 @@ function ResetPasswordForm() {
     // Note: this app's minPasswordLength is 6, but the reset form
     // keeps the expense tracker's 8-character minimum for consistency.
     if (newPassword.length < 8) {
-      setError("စကားဝှက်အသစ်မှာ အနည်းဆုံး စာလုံး ၈ လုံး ရှိရပါမယ်။");
+      setError(t("auth.pwTooShort"));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("စကားဝှက်နှစ်ခု မတူပါ။ ထပ်စစ်ကြည့်ပါ။");
+      setError(t("auth.pwMismatch"));
       return;
     }
     setError("");
@@ -59,15 +62,14 @@ function ResetPasswordForm() {
       });
       if (result.error) {
         setError(
-          result.error.message ??
-            "စကားဝှက် ပြန်သတ်မှတ်၍ မရပါ။ လင့်ခ် သက်တမ်းကုန်သွားတာ ဖြစ်နိုင်ပါတယ်။",
+          result.error.message ?? t("auth.resetFail"),
         );
         return;
       }
       router.replace("/login");
       router.refresh();
     } catch {
-      setError("ချိတ်ဆက်၍ မရပါ။ ထပ်ကြိုးစားကြည့်ပါ။");
+      setError(t("auth.connectFail"));
     } finally {
       setIsSubmitting(false);
     }
@@ -75,9 +77,9 @@ function ResetPasswordForm() {
 
   return (
     <div className="card">
-      <h1 className="page-title">စကားဝှက်အသစ် ရွေးပါ</h1>
+      <h1 className="page-title">{t("auth.resetTitle")}</h1>
       <p className="section-sub">
-        သင့်အကောင့်အတွက် စကားဝှက်အသစ်ကို ရွေးပါ။
+        {t("auth.resetSub")}
       </p>
       {!hasToken ? (
         <div className="mt-6 space-y-4">
@@ -91,16 +93,16 @@ function ResetPasswordForm() {
           ) : null}
           <Link
             href="/forgot-password"
-            className="btn-primary block w-full text-center"
+            className="btn-primary block w-full text-center py-3.5 text-base"
           >
-            Request a new reset link
+            {t("auth.requestNew")}
           </Link>
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           <div>
             <label htmlFor="reset-new-password" className="label">
-              စကားဝှက်အသစ်
+              {t("auth.newPassword")}
             </label>
             <input
               id="reset-new-password"
@@ -109,17 +111,17 @@ function ResetPasswordForm() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
-              placeholder="စကားဝှက်အသစ်"
+              placeholder={t("auth.newPasswordPh")}
               required
               minLength={8}
             />
             <p className="mt-1 text-xs text-forest/70 dark:text-mint/70">
-              အနည်းဆုံး စာလုံး ၈ လုံး
+              {t("auth.minChars")}
             </p>
           </div>
           <div>
             <label htmlFor="reset-confirm-password" className="label">
-              စကားဝှက်အသစ် အတည်ပြုပါ
+              {t("auth.confirmPassword")}
             </label>
             <input
               id="reset-confirm-password"
@@ -128,7 +130,7 @@ function ResetPasswordForm() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
-              placeholder="စကားဝှက်အသစ် ထပ်ရိုက်ပါ"
+              placeholder={t("auth.confirmPasswordPh")}
               required
               minLength={8}
             />
@@ -144,9 +146,9 @@ function ResetPasswordForm() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="btn-primary w-full"
+            className="btn-primary w-full py-3.5 text-base"
           >
-            {isSubmitting ? "ပြောင်းနေသည်…" : "စကားဝှက် ပြောင်းမယ်"}
+            {isSubmitting ? t("auth.resetting") : t("auth.changePw")}
           </button>
         </form>
       )}
@@ -155,7 +157,7 @@ function ResetPasswordForm() {
           href="/login"
           className="font-medium text-forest underline dark:text-mint"
         >
-          အကောင့်ဝင်ရန် ပြန်သွားမယ်
+          {t("auth.backToLogin")}
         </Link>
       </p>
     </div>

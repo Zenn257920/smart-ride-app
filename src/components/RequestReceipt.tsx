@@ -3,6 +3,7 @@
 import { fmtMMK, fmtTime } from "@/lib/api";
 import { X } from "lucide-react";
 import type { RequestReceiptData } from "@/lib/receipt";
+import { useLanguage } from "@/lib/i18n";
 
 interface RequestReceiptProps {
   receipt: RequestReceiptData;
@@ -27,10 +28,11 @@ export default function RequestReceipt({
   onViewRequest,
   onClose,
 }: RequestReceiptProps) {
+  const { t } = useLanguage();
   const title =
     receipt.kind === "join"
-      ? "တောင်းဆိုမှုမှာ ပါဝင်ပြီးပါပြီ"
-      : "တောင်းဆိုမှု ဖန်တီးပြီးပါပြီ";
+      ? t("receipt.joinedTitle")
+      : t("receipt.createdTitle");
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
@@ -44,7 +46,7 @@ export default function RequestReceipt({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
             className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"
           >
             <X aria-hidden className="h-4 w-4" />
@@ -54,68 +56,57 @@ export default function RequestReceipt({
           {receipt.startLabel} → {receipt.endLabel}
         </p>
         <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-          {fmtTime(receipt.departureTime)} · ခရီးသည် {receipt.memberCount} ဦး
-          မျှဝေနေပါတယ်
+          {fmtTime(receipt.departureTime)} · {t("receipt.ridersSharing", { n: receipt.memberCount })}
         </p>
 
         <div className="mt-4 space-y-2 rounded-[12px] bg-mint-soft p-4 text-sm dark:bg-forest-soft">
           <div className="flex justify-between gap-3">
-            <span className="text-forest/70 dark:text-mint/70">ကားခ</span>
+            <span className="text-forest/70 dark:text-mint/70">{t("receipt.fare")}</span>
             <span className="font-medium">{fmtMMK(receipt.fareShare)}</span>
           </div>
           <div className="flex justify-between gap-3">
             <span className="text-forest/70 dark:text-mint/70">
-              App fee (5%)
+              {t("receipt.appFee")}
             </span>
             <span className="font-medium">{fmtMMK(receipt.appFee)}</span>
           </div>
           <div className="flex justify-between gap-3 border-t border-forest/10 pt-2 dark:border-mint/10">
-            <span className="font-medium">စုစုပေါင်း ပေးချေပြီး</span>
+            <span className="font-medium">{t("receipt.totalPaid")}</span>
             <span className="font-medium">{fmtMMK(receipt.totalPaid)}</span>
           </div>
           <div className="flex justify-between gap-3">
             <span className="text-forest/70 dark:text-mint/70">
-              Wallet — အရင်
+              {t("receipt.walletBefore")}
             </span>
             <span>{fmtMMK(receipt.balanceBefore)}</span>
           </div>
           <div className="flex justify-between gap-3">
             <span className="text-forest/70 dark:text-mint/70">
-              Wallet — အခု
+              {t("receipt.walletAfter")}
             </span>
             <span>{fmtMMK(receipt.balanceAfter)}</span>
           </div>
         </div>
 
         <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">
-          ယာဉ်မောင်း လက်ခံဖို့ စောင့်နေပါတယ် — လက်ခံတာနဲ့ ခရီးစဉ်
-          အတည်ဖြစ်ပါမည်။ ငွေက ယာဉ်မောင်းဆီကို လက်ခံမှသာ ရောက်ပါတယ်။
+          {t("receipt.waiting")}
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-forest/70 dark:text-mint/70">
-          <li>
-            ယာဉ်မောင်း လက်ခံရင် ခရီးစဉ် အတည်ဖြစ်ပြီး သင့်ကို
-            အကြောင်းကြားပါမည်။
-          </li>
-          <li>
-            ထွက်ချိန်အထိ ယာဉ်မောင်း မရရင် ပေးထားတဲ့ ငွေ အပြည့်အဝ
-            ပြန်အမ်းပါမည်။
-          </li>
-          <li>
-            နောက်ထပ် ခရီးသည် ပါဝင်ရင် သင့်ဝေစု လျော့သွားပြီး လျော့သွားတဲ့
-            ငွေ ပြန်အမ်းပါမည်။
-          </li>
+          <li>{t("receipt.note1")}</li>
+          <li>{t("receipt.note2")}</li>
+          <li>{t("receipt.note3")}</li>
         </ul>
 
         <div className="mt-5 flex gap-3">
-          <button type="button" className="btn-outline flex-1" onClick={onClose}>
-            ပိတ်မယ်
+          <button type="button" className="btn-outline flex-1 py-3.5" onClick={onClose}>
+            {t("receipt.close")}
           </button>
           <button
             type="button"
-            className="btn-primary flex-1"
+            className="btn-primary flex-1 py-3.5 text-base"
             onClick={onViewRequest}
           >
-            တောင်းဆိုမှု ကြည့်မယ်
+            {t("receipt.viewRequest")}
           </button>
         </div>
       </div>

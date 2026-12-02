@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { geocode, type GeocodeHit } from "@/lib/api";
 import { MapPin } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 interface LocationFieldProps {
   id: string;
@@ -27,6 +28,7 @@ export default function LocationField({
   onUseMyLocation,
   locating,
 }: LocationFieldProps) {
+  const { t } = useLanguage();
   const [hits, setHits] = useState<GeocodeHit[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -73,19 +75,19 @@ export default function LocationField({
           type="text"
           className="input"
           value={value}
-          placeholder={placeholder ?? "ရန်ကုန်မြို့မှာ နေရာရှာပါ…"}
+          placeholder={placeholder ?? t("loc.searchPlaceholder")}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => hits.length > 0 && setOpen(true)}
           autoComplete="off"
         />
         {onUseMyLocation ? (
-          <button type="button" onClick={onUseMyLocation} disabled={locating} className="btn-outline inline-flex shrink-0 items-center justify-center px-3" title="ကျွန်တော့်တည်နေရာကို သုံးပါ">
+          <button type="button" onClick={onUseMyLocation} disabled={locating} className="btn-outline inline-flex shrink-0 items-center justify-center px-3" title={t("loc.useMyLocation")}>
             {locating ? "…" : <MapPin aria-hidden className="h-4 w-4" />}
-            <span className="sr-only">ကျွန်တော့်တည်နေရာကို သုံးပါ</span>
+            <span className="sr-only">{t("loc.useMyLocation")}</span>
           </button>
         ) : null}
       </div>
-      {loading ? <p className="mt-1 text-xs text-forest/50 dark:text-mint/50">ရှာဖွေနေသည်…</p> : null}
+      {loading ? <p className="mt-1 text-xs text-forest/50 dark:text-mint/50">{t("loc.searching")}</p> : null}
       {open && hits.length > 0 ? (
         <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-[12px] bg-white shadow-[0_8px_32px_rgba(30,73,39,0.2)] ring-1 ring-forest/10 dark:bg-[#1a3a24] dark:ring-mint/10">
           {hits.map((h, i) => (

@@ -6,6 +6,7 @@ import Link from "next/link";
 import AuthGuard from "@/components/AuthGuard";
 import RideCard from "@/components/RideCard";
 import { Banknote, Check, MapPin, Phone, Play, RefreshCw } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 import {
   apiFetch,
   asArray,
@@ -25,7 +26,7 @@ import {
   type RideRequestLike,
 } from "@/lib/api";
 
-const RideMap = dynamic(() => import("@/components/RideMap"), { ssr: false, loading: () => <div className="flex h-64 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">Loading map…</div> });
+const RideMap = dynamic(() => import("@/components/RideMap"), { ssr: false, loading: () => <div className="flex h-64 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">…</div> });
 
 interface DriverInfo {
   licenseNumber?: string;
@@ -72,6 +73,11 @@ export default function DriverDashboardPage() {
 }
 
 function DriverDashboardInner() {
+  const { t } = useLanguage();
+  // t changes identity each render; keep a ref so the load callback
+  // stays stable (its effect sets a 5s refresh interval).
+  const tRef = useRef(t);
+  tRef.current = t;
   const [data, setData] = useState<DashboardData | null>(null);
   const [pending, setPending] = useState<RideRequestLike[]>([]);
   const [balance, setBalance] = useState<number | null>(null);
@@ -112,7 +118,7 @@ function DriverDashboardInner() {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (/404|409|driver/i.test(msg)) setNotDriver(true);
-      setError(msg || "Could not load the driver dashboard.");
+      setError(msg || tRef.current("driver.loadFail"));
     }
     try {
       const b = await apiFetch<{ balance?: number }>("/api/wallet/balance");
@@ -139,10 +145,10 @@ function DriverDashboardInner() {
     try {
       await apiFetch(`/api/ride-requests/${req.id}/accept`, { method: "POST", body: JSON.stringify({}) });
       setAccepting(null);
-      setAcceptMsg("Request accepted — an offered ride was created from it.");
+      setAcceptMsg(t("driver.accepted"));
       await load();
     } catch (e) {
-      setAcceptMsg(e instanceof Error ? e.message : "Could not accept this request.");
+      setAcceptMsg(e instanceof Error ? e.message : t("driver.acceptFail"));
     }
   }
 
@@ -152,7 +158,7 @@ function DriverDashboardInner() {
       await apiFetch(`/api/ride-requests/${req.id}/reject`, { method: "POST", body: JSON.stringify({}) });
       await load();
     } catch (e) {
-      setAcceptMsg(e instanceof Error ? e.message : "Could not skip this request.");
+      setAcceptMsg(e instanceof Error ? e.message : t("driver.skipFail"));
     }
   }
 
@@ -172,8 +178,8 @@ function DriverDashboardInner() {
       const noShowCount = res.noShow?.length ?? 0;
       setCompleteMsg(
         noShowCount > 0
-          ? `Ride completed — ${noShowCount} passenger${noShowCount === 1 ? "" : "s"} marked no-show (e-wallet fares are not refunded; cash no-shows pay nothing).`
-          : "Ride completed — all passengers marked as rode.",
+          ? t("driver.completeNoShow", { n: noShowCount })
+          : t("driver.completeAll"),
       );
       setNoShowByRide((prev) => {
         const next = { ...prev };
@@ -182,7 +188,7 @@ function DriverDashboardInner() {
       });
       await load();
     } catch (e) {
-      setCompleteMsg(e instanceof Error ? e.message : "Could not complete this ride.");
+      setCompleteMsg(e instanceof Error ? e.message : t("driver.completeFail"));
     } finally {
       setCompletingId(null);
     }
@@ -215,12 +221,12 @@ function DriverDashboardInner() {
       });
       setTripMsg(
         action === "start"
-          ? "Trip started — your location is now shared live with passengers. Keep this page open."
-          : "Arrival recorded — passengers have been notified.",
+          ? t("driver.tripStarted")
+          : t("driver.arrivalRecorded"),
       );
       await load();
     } catch (e) {
-      setTripMsg(e instanceof Error ? e.message : "Could not update the trip.");
+      setTripMsg(e instanceof Error ? e.message : t("driver.tripFail"));
     } finally {
       setTripBusyId(null);
     }
@@ -273,16 +279,16 @@ function DriverDashboardInner() {
   const totalEarnings = (earnings.total as number | undefined) ?? (stats.totalEarnings as number | undefined) ?? (stats.total_earnings as number | undefined) ?? 0;
 
   if (loading) {
-    return <div className="page-wrap"><p className="text-sm text-forest/60 dark:text-mint/60">Loading driver dashboard…</p></div>;
+    return <div className="page-wrap"><p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.loading")}</p></div>;
   }
 
   if (notDriver) {
     return (
       <div className="page-wrap max-w-xl">
         <div className="card text-center">
-          <h1 className="page-title">You are not a driver yet</h1>
-          <p className="section-sub mt-2">Register your licence, NRC and car to open the driver dashboard.</p>
-          <Link href="/driver/register" className="btn-primary mt-5">Register as a driver →</Link>
+          <h1 className="page-title">{t("driver.notDriver")}</h1>
+          <p className="section-sub mt-2">{t("driver.notDriverSub")}</p>
+          <Link href="/driver/register" className="btn-primary mt-5">{t("driver.register")}</Link>
         </div>
       </div>
     );
@@ -300,24 +306,24 @@ function DriverDashboardInner() {
     <div className="page-wrap">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="page-title">Driver dashboard</h1>
+          <h1 className="page-title">{t("driver.title")}</h1>
           <p className="section-sub">
-            {driver.carModel ?? driver.car_model ?? "Your car"}{driver.carPlate ?? driver.car_plate ? ` · ${driver.carPlate ?? driver.car_plate}` : ""}
+            {driver.carModel ?? driver.car_model ?? t("driver.yourCar")}{driver.carPlate ?? driver.car_plate ? ` · ${driver.carPlate ?? driver.car_plate}` : ""}
             {driver.carColor ?? driver.car_color ? ` · ${driver.carColor ?? driver.car_color}` : ""}
             {driver.carYear ?? driver.car_year ? ` · ${driver.carYear ?? driver.car_year}` : ""}
-            {driver.verified === false ? " · Not verified yet" : ""}
+            {driver.verified === false ? ` · ${t("driver.notVerified")}` : ""}
           </p>
         </div>
-        <button type="button" onClick={refresh} disabled={refreshing} className="btn-outline">{refreshing ? "Refreshing…" : (<><RefreshCw aria-hidden className="mr-1 inline h-4 w-4" />Refresh</>)}</button>
+        <button type="button" onClick={refresh} disabled={refreshing} className="btn-outline">{refreshing ? t("driver.refreshing") : (<><RefreshCw aria-hidden className="mr-1 inline h-4 w-4" />{t("driver.refresh")}</>)}</button>
       </div>
 
       {error && !data ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
 
       <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">Active rides</p><p className="mt-1 text-2xl font-medium">{stats.activeRides ?? stats.active_rides ?? activeRides}</p></div>
-        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">Available seats</p><p className="mt-1 text-2xl font-medium">{stats.availableSeats ?? stats.available_seats ?? availableSeats}</p></div>
-        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">Total earnings</p><p className="mt-1 text-2xl font-medium">{fmtMMK(totalEarnings)}</p></div>
-        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">Total passengers</p><p className="mt-1 text-2xl font-medium">{fmtNum(stats.totalPassengers ?? stats.total_passengers ?? totalPassengers)}</p></div>
+        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.activeRides")}</p><p className="mt-1 text-2xl font-medium">{stats.activeRides ?? stats.active_rides ?? activeRides}</p></div>
+        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.seats")}</p><p className="mt-1 text-2xl font-medium">{stats.availableSeats ?? stats.available_seats ?? availableSeats}</p></div>
+        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.earnings")}</p><p className="mt-1 text-2xl font-medium">{fmtMMK(totalEarnings)}</p></div>
+        <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.passengers")}</p><p className="mt-1 text-2xl font-medium">{fmtNum(stats.totalPassengers ?? stats.total_passengers ?? totalPassengers)}</p></div>
       </div>
 
       {/* Feature B — cash to collect. Cash bookings never touch the
@@ -327,10 +333,10 @@ function DriverDashboardInner() {
           join the route label from the offered rides below. */}
       {(data?.cashToCollect?.total ?? 0) > 0 ? (
         <div className="card mt-6 border-2 border-forest/20 dark:border-mint/25">
-          <h2 className="flex items-center gap-2 text-lg font-medium"><Banknote aria-hidden className="h-5 w-5" />ငွေသား ကောက်ခံရန်</h2>
+          <h2 className="flex items-center gap-2 text-lg font-medium"><Banknote aria-hidden className="h-5 w-5" />{t("driver.cashTitle")}</h2>
           <p className="mt-1 text-2xl font-medium">{fmtMMK(data?.cashToCollect?.total ?? 0)}</p>
           <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-            ငွေသားဖြင့် ဘွတ်ကင်လုပ်ထားသော ခရီးသည်များထံမှ တိုက်ရိုက် ကောက်ခံရမည့်ငွေ — ငွေအိတ်ထဲ ဝင်မည် မဟုတ်ပါ။
+            {t("driver.cashSub")}
           </p>
           <dl className="mt-3 space-y-1.5 text-sm">
             {(data?.cashToCollect?.byRide ?? []).map((row) => {
@@ -339,8 +345,8 @@ function DriverDashboardInner() {
                 <div key={row.rideId} className="flex justify-between gap-3">
                   <dt className="min-w-0">
                     {ride ? `${rideStart(ride)} → ${rideEnd(ride)}` : row.rideId}
-                    {ride?.status ? ` · ${ride.status === "completed" ? "ပြီးဆုံးပြီး" : "အတည်ပြုပြီး"}` : ""}
-                    {` · ${row.count} ယောက်`}
+                    {ride?.status ? ` · ${ride.status === "completed" ? t("driver.cashCompleted") : t("driver.cashConfirmed")}` : ""}
+                    {` · ${t("driver.cashRiders", { n: row.count })}`}
                   </dt>
                   <dd className="shrink-0 font-medium">{fmtMMK(row.amount)}</dd>
                 </div>
@@ -352,32 +358,32 @@ function DriverDashboardInner() {
 
       <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="card">
-          <h2 className="text-lg font-medium">Earnings summary</h2>
+          <h2 className="text-lg font-medium">{t("driver.earnSummary")}</h2>
           <dl className="mt-3 space-y-1.5 text-sm">
-            <div className="flex justify-between"><dt>Base fares</dt><dd>{fmtMMK((earnings.base as number | undefined) ?? 0)}</dd></div>
-            <div className="flex justify-between"><dt>Bonus</dt><dd>{fmtMMK((earnings.bonus as number | undefined) ?? 0)}</dd></div>
-            <div className="flex justify-between border-t border-forest/10 pt-1.5 font-medium dark:border-mint/10"><dt>Estimated total</dt><dd>{fmtMMK(totalEarnings)}</dd></div>
-            <div className="flex justify-between"><dt>Rides</dt><dd>{fmtNum((earnings.rideCount as number | undefined) ?? rides.length)}</dd></div>
-            <div className="flex justify-between"><dt>Passengers</dt><dd>{fmtNum((earnings.passengerCount as number | undefined) ?? totalPassengers)}</dd></div>
+            <div className="flex justify-between"><dt>{t("driver.baseFares")}</dt><dd>{fmtMMK((earnings.base as number | undefined) ?? 0)}</dd></div>
+            <div className="flex justify-between"><dt>{t("driver.bonus")}</dt><dd>{fmtMMK((earnings.bonus as number | undefined) ?? 0)}</dd></div>
+            <div className="flex justify-between border-t border-forest/10 pt-1.5 font-medium dark:border-mint/10"><dt>{t("driver.estimatedTotal")}</dt><dd>{fmtMMK(totalEarnings)}</dd></div>
+            <div className="flex justify-between"><dt>{t("driver.rides")}</dt><dd>{fmtNum((earnings.rideCount as number | undefined) ?? rides.length)}</dd></div>
+            <div className="flex justify-between"><dt>{t("driver.passengers")}</dt><dd>{fmtNum((earnings.passengerCount as number | undefined) ?? totalPassengers)}</dd></div>
           </dl>
-          <p className="mt-4 text-sm">Wallet balance: <span className="font-medium">{balance != null ? fmtMMK(balance) : "—"}</span></p>
-          <Link href="/wallet" className="btn-outline mt-3">Open wallet →</Link>
+          <p className="mt-4 text-sm">{t("driver.walletBalance")} <span className="font-medium">{balance != null ? fmtMMK(balance) : "—"}</span></p>
+          <Link href="/wallet" className="btn-outline mt-3">{t("driver.openWallet")}</Link>
         </div>
         <div className="min-w-0">
           {firstRide ? (
             <RideMap center={{ lat: rideStartLat(firstRide)!, lng: rideStartLng(firstRide)! }} markers={mapMarkers} routeCoordinates={rideRoute(firstRide)} height={280} />
           ) : (
-            <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">No offered rides yet — your routes will show on the map here.</p></div>
+            <div className="card"><p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.noRidesMap")}</p></div>
           )}
         </div>
       </div>
 
       <div className="mt-10">
-        <h2 className="text-lg font-medium text-forest dark:text-mint">Offered rides</h2>
+        <h2 className="text-lg font-medium text-forest dark:text-mint">{t("driver.offered")}</h2>
         {completeMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{completeMsg}</p> : null}
         {tripMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{tripMsg}</p> : null}
         {rides.length === 0 ? (
-          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">No rides offered yet. <Link href="/offer-ride" className="underline">Offer one →</Link></p>
+          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">{t("driver.noOffered")} <Link href="/offer-ride" className="underline">{t("driver.offerOne")}</Link></p>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             {rides.map((r) => (
@@ -388,7 +394,7 @@ function DriverDashboardInner() {
                     only. */}
                 {ridePassengers(r).length > 0 ? (
                   <p className="mt-2 px-1 text-sm text-forest/70 dark:text-mint/70">
-                    Passengers: {ridePassengers(r).map((p, i) => (
+                    {t("driver.passengersLabel")} {ridePassengers(r).map((p, i) => (
                       <span key={p.id ?? i}>
                         {i > 0 ? ", " : ""}
                         {p.name}
@@ -403,7 +409,7 @@ function DriverDashboardInner() {
                   </p>
                 ) : null}
                 {r.status === "completed" ? (
-                  <p className="mt-2 px-1 text-sm font-medium text-forest dark:text-mint"><Check aria-hidden className="mr-1 inline h-4 w-4" />Completed</p>
+                  <p className="mt-2 px-1 text-sm font-medium text-forest dark:text-mint"><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("driver.completed")}</p>
                 ) : (r.status === "open" || r.status === "full") ? (
                   <div className="mt-3 px-1">
                     {/* D4: trip states. Start becomes available within 2
@@ -411,7 +417,7 @@ function DriverDashboardInner() {
                         trip is started this page posts the phone's
                         location every ~10s for the passenger live view. */}
                     <p className="text-sm text-forest/70 dark:text-mint/70">
-                      ခရီးစဉ် အခြေအနေ: {rideTripStatus(r) === "started" ? "သွားနေသည် (တည်နေရာ live မျှဝေနေသည်)" : rideTripStatus(r) === "arrived" ? "ရောက်ရှိနေသည်" : "မစရသေးပါ"}
+                      {t("driver.tripStatus")} {rideTripStatus(r) === "started" ? t("driver.going") : rideTripStatus(r) === "arrived" ? t("driver.arrived") : t("driver.notStarted")}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {rideTripStatus(r) === "scheduled" ? (
@@ -421,7 +427,7 @@ function DriverDashboardInner() {
                           disabled={tripBusyId === r.id}
                           onClick={() => tripAction(r, "start")}
                         >
-                          {tripBusyId === r.id ? "စတင်နေသည်…" : (<><Play aria-hidden className="mr-1 inline h-4 w-4 fill-current" />Start trip</>)}
+                          {tripBusyId === r.id ? t("driver.starting") : (<><Play aria-hidden className="mr-1 inline h-4 w-4 fill-current" />{t("driver.startTrip")}</>)}
                         </button>
                       ) : null}
                       {rideTripStatus(r) === "started" ? (
@@ -431,15 +437,15 @@ function DriverDashboardInner() {
                           disabled={tripBusyId === r.id}
                           onClick={() => tripAction(r, "arrive")}
                         >
-                          {tripBusyId === r.id ? "မှတ်တမ်းတင်နေသည်…" : (<><MapPin aria-hidden className="mr-1 inline h-4 w-4" />Arrived</>)}
+                          {tripBusyId === r.id ? t("driver.recording") : (<><MapPin aria-hidden className="mr-1 inline h-4 w-4" />{t("driver.arrived")}</>)}
                         </button>
                       ) : null}
                     </div>
                     {(() => {
-                      const t = rideTime(r);
-                      const departed = t ? new Date(t).getTime() <= Date.now() : false;
+                      const tm = rideTime(r);
+                      const departed = tm ? new Date(tm).getTime() <= Date.now() : false;
                       if (!departed) {
-                        return <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">Mark completed becomes available after departure ({t ? new Date(t).toLocaleString() : "—"}).</p>;
+                        return <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">{t("driver.completeAfter", { time: tm ? new Date(tm).toLocaleString() : "—" })}</p>;
                       }
                       return (
                         <>
@@ -453,7 +459,7 @@ function DriverDashboardInner() {
                                       checked={(noShowByRide[r.id] ?? []).includes(p.id)}
                                       onChange={() => toggleNoShow(r.id, p.id!)}
                                     />
-                                    {p.name} did not show
+                                    {t("driver.noShow", { name: p.name ?? "Passenger" })}
                                   </label>
                                 ) : null,
                               )}
@@ -465,9 +471,9 @@ function DriverDashboardInner() {
                             disabled={completingId === r.id}
                             onClick={() => completeRide(r)}
                           >
-                            {completingId === r.id ? "Completing…" : "Mark completed"}
+                            {completingId === r.id ? t("driver.completing") : t("driver.markCompleted")}
                           </button>
-                          <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">No-show passengers are not refunded — you keep their e-wallet fare; a cash no-show owes nothing.</p>
+                          <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">{t("driver.noShowNote")}</p>
                         </>
                       );
                     })()}
@@ -480,29 +486,29 @@ function DriverDashboardInner() {
       </div>
 
       <div className="mt-10">
-        <h2 className="text-lg font-medium text-forest dark:text-mint">Pending ride requests ({pending.length})</h2>
-        <p className="section-sub">Accept a request to turn it into an offered ride on your route.</p>
+        <h2 className="text-lg font-medium text-forest dark:text-mint">{t("driver.pending", { n: pending.length })}</h2>
+        <p className="section-sub">{t("driver.pendingSub")}</p>
         {acceptMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{acceptMsg}</p> : null}
         {pending.length === 0 ? (
-          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">No pending requests right now.</p>
+          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">{t("driver.noPending")}</p>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             {pending.map((req) => (
               <div key={req.id} className="card">
                 <p className="font-medium">{req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}</p>
                 <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                  {req.passengerName ?? req.passenger_name ?? "Passenger"} · Estimated {fmtMMK(req.estimatedPrice ?? req.estimated_price)}
+                  {req.passengerName ?? req.passenger_name ?? "Passenger"} · {t("req.estimated")} {fmtMMK(req.estimatedPrice ?? req.estimated_price)}
                 </p>
                 {/* Unified matching: why this request is on top — the
                     driver's own offered ride it fits best. */}
                 {req.matchScore != null && req.matchedRide ? (
                   <p className="mt-2 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">
-                    မင်းရဲ့ {req.matchedRide.startLabel} → {req.matchedRide.endLabel} ride နဲ့ {req.matchScore}% ကိုက်တယ်
+                    {t("driver.matchNote", { route: `${req.matchedRide.startLabel} → ${req.matchedRide.endLabel}`, n: req.matchScore })}
                   </p>
                 ) : null}
                 <div className="mt-3 flex gap-2">
-                  <button type="button" className="btn-primary flex-1" onClick={() => setAccepting(req)}>Accept</button>
-                  <button type="button" className="btn-outline flex-1" onClick={() => skipRequest(req)}>Skip</button>
+                  <button type="button" className="btn-primary flex-1 py-3.5" onClick={() => setAccepting(req)}>{t("offer.accept")}</button>
+                  <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => skipRequest(req)}>{t("common.skip")}</button>
                 </div>
               </div>
             ))}
@@ -512,19 +518,19 @@ function DriverDashboardInner() {
 
       {accepting ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Accept ride request">
-          <div className="card w-full max-w-md rounded-b-none p-6 sm:rounded-b-[20px]">
-            <h2 className="text-lg font-medium">Accept this request?</h2>
+          <div className="card max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
+            <h2 className="text-lg font-medium">{t("driver.acceptTitle")}</h2>
             <p className="mt-2 text-sm">{accepting.startLabel ?? accepting.start_label} → {accepting.endLabel ?? accepting.end_label}</p>
             <table className="mt-4 w-full text-sm">
               <tbody>
-                <tr className="border-b border-forest/10 dark:border-mint/10"><td className="py-2">Passenger fare</td><td className="py-2 text-right">{fmtMMK(accepting.estimatedPrice ?? accepting.estimated_price)}</td></tr>
-                <tr className="border-b border-forest/10 dark:border-mint/10"><td className="py-2">App fee (5%)</td><td className="py-2 text-right">{fmtMMK(Math.floor((accepting.estimatedPrice ?? accepting.estimated_price ?? 0) * 0.05))}</td></tr>
-                <tr><td className="py-2 font-medium">Your earnings</td><td className="py-2 text-right font-medium">{fmtMMK(Math.floor((accepting.estimatedPrice ?? accepting.estimated_price ?? 0) * 0.95))}</td></tr>
+                <tr className="border-b border-forest/10 dark:border-mint/10"><td className="py-2">{t("driver.passengerFare")}</td><td className="py-2 text-right">{fmtMMK(accepting.estimatedPrice ?? accepting.estimated_price)}</td></tr>
+                <tr className="border-b border-forest/10 dark:border-mint/10"><td className="py-2">{t("driver.appFee")}</td><td className="py-2 text-right">{fmtMMK(Math.floor((accepting.estimatedPrice ?? accepting.estimated_price ?? 0) * 0.05))}</td></tr>
+                <tr><td className="py-2 font-medium">{t("driver.yourEarnings")}</td><td className="py-2 text-right font-medium">{fmtMMK(Math.floor((accepting.estimatedPrice ?? accepting.estimated_price ?? 0) * 0.95))}</td></tr>
               </tbody>
             </table>
             <div className="mt-5 flex gap-3">
-              <button type="button" className="btn-outline flex-1" onClick={() => setAccepting(null)}>Cancel</button>
-              <button type="button" className="btn-primary flex-1" onClick={() => acceptRequest(accepting)}>Confirm accept</button>
+              <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setAccepting(null)}>{t("common.cancel")}</button>
+              <button type="button" className="btn-primary flex-1 py-3.5" onClick={() => acceptRequest(accepting)}>{t("driver.confirmAccept")}</button>
             </div>
           </div>
         </div>

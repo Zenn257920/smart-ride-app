@@ -17,6 +17,7 @@ import {
   type RideLike,
 } from "@/lib/api";
 import { Banknote, CreditCard, X } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 interface BookingModalProps {
   ride: RideLike;
@@ -31,6 +32,7 @@ interface BookingModalProps {
 }
 
 export default function BookingModal({ ride, balance, pickup, dropoff, onClose, onBooked }: BookingModalProps) {
+  const { t } = useLanguage();
   const [method, setMethod] = useState<"ewallet" | "cash">("ewallet");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -82,18 +84,18 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
       });
       onBooked();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "ဘွတ်ကင်လုပ်လို့ မရပါ။ ထပ်ကြိုးစားကြည့်ပါ။");
+      setError(e instanceof Error ? e.message : t("book.fail"));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Book ride">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={t("book.title")}>
       <div className="card w-full max-w-md rounded-b-none p-6 sm:rounded-b-[20px]">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-medium text-forest dark:text-mint">ဤခရီးစဉ်ကို ဘွတ်ကင်လုပ်ပါ</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
+          <h2 className="text-lg font-medium text-forest dark:text-mint">{t("book.title")}</h2>
+          <button type="button" onClick={onClose} aria-label={t("common.close")} className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
         </div>
 
         <p className="mt-2 text-sm text-forest/80 dark:text-mint/80">
@@ -105,11 +107,11 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
 
         {maxSeats > 1 ? (
           <div className="mt-4">
-            <label htmlFor="bookingSeats" className="label">ထိုင်ခုံ အရေအတွက်</label>
+            <label htmlFor="bookingSeats" className="label">{t("book.seats")}</label>
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                aria-label="Fewer seats"
+                aria-label={t("book.fewerSeats")}
                 disabled={safeSeats <= 1}
                 onClick={() => setSeats((s) => Math.max(1, s - 1))}
                 className="rounded-[12px] border border-forest/20 px-3 py-2 text-lg text-forest disabled:opacity-40 dark:border-mint/25 dark:text-mint"
@@ -117,30 +119,30 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
                 −
               </button>
               <span id="bookingSeats" className="min-w-16 text-center text-lg font-medium" aria-live="polite">
-                {safeSeats} / {maxSeats} ခုံ
+                {t("book.seatsCount", { n: safeSeats, max: maxSeats })}
               </span>
               <button
                 type="button"
-                aria-label="More seats"
+                aria-label={t("book.moreSeats")}
                 disabled={safeSeats >= maxSeats}
                 onClick={() => setSeats((s) => Math.min(maxSeats, s + 1))}
                 className="rounded-[12px] border border-forest/20 px-3 py-2 text-lg text-forest disabled:opacity-40 dark:border-mint/25 dark:text-mint"
               >
                 +
               </button>
-              <span className="text-sm text-forest/60 dark:text-mint/60">{fmtMMK(totalPerSeat)} / တစ်ခုံ</span>
+              <span className="text-sm text-forest/60 dark:text-mint/60">{t("book.perSeat", { price: fmtMMK(totalPerSeat) })}</span>
             </div>
           </div>
         ) : null}
 
         <div className="mt-4 space-y-1.5 border-y border-forest/10 py-3 text-sm dark:border-mint/10">
           {fare != null ? (
-            <p className="flex justify-between"><span>ခရီးစဉ်ခ ဝေစု{safeSeats > 1 ? ` (${safeSeats} ခုံ)` : ""}</span><span>{fmtMMK(fare)}</span></p>
+            <p className="flex justify-between"><span>{t("book.fareShare")}{safeSeats > 1 ? ` (${safeSeats})` : ""}</span><span>{fmtMMK(fare)}</span></p>
           ) : null}
           {fee != null ? (
-            <p className="flex justify-between"><span>အက်ပ်အခွန် (5%)</span><span>{fmtMMK(fee)}</span></p>
+            <p className="flex justify-between"><span>{t("book.appFee")}</span><span>{fmtMMK(fee)}</span></p>
           ) : null}
-          <p className="flex justify-between font-medium text-base"><span>စုစုပေါင်း</span><span>{fmtMMK(total)}</span></p>
+          <p className="flex justify-between font-medium text-base"><span>{t("book.total")}</span><span>{fmtMMK(total)}</span></p>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
@@ -152,7 +154,7 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
           >
             <span className="flex items-center gap-1.5 text-sm font-medium"><CreditCard aria-hidden className="h-4 w-4" /> E-Wallet</span>
             <span className="mt-1 block text-xs text-forest/60 dark:text-mint/60">
-              လက်ကျန်ငွေ: {balance != null ? fmtMMK(balance) : "—"}
+              {t("book.balance")}: {balance != null ? fmtMMK(balance) : "—"}
             </span>
           </button>
           <button
@@ -161,14 +163,14 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
             aria-pressed={method === "cash"}
             className={`rounded-[12px] border-2 p-3 text-left ${method === "cash" ? "border-forest bg-mint-soft dark:border-mint dark:bg-forest-soft" : "border-forest/15 dark:border-mint/15"}`}
           >
-            <span className="flex items-center gap-1.5 text-sm font-medium"><Banknote aria-hidden className="h-4 w-4" /> ငွေသား</span>
-            <span className="mt-1 block text-xs text-forest/60 dark:text-mint/60">ယာဉ်မောင်းကို တိုက်ရိုက်ပေးပါ</span>
+            <span className="flex items-center gap-1.5 text-sm font-medium"><Banknote aria-hidden className="h-4 w-4" /> {t("common.cash")}</span>
+            <span className="mt-1 block text-xs text-forest/60 dark:text-mint/60">{t("book.payDriver")}</span>
           </button>
         </div>
 
         {insufficient ? (
           <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
-            လက်ကျန်ငွေ မလုံလောက်ပါ — {fmtMMK(total)} လိုအပ်ပြီး သင့်မှာ {fmtMMK(balance ?? 0)} သာ ရှိသည်။ ငွေဖြည့်ပါ သို့မဟုတ် ငွေသားဖြင့် ပေးပါ။
+            {t("book.insufficient", { total: fmtMMK(total), balance: fmtMMK(balance ?? 0) })}
           </p>
         ) : null}
         {error ? (
@@ -176,9 +178,9 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
         ) : null}
 
         <div className="mt-5 flex gap-3">
-          <button type="button" onClick={onClose} className="btn-outline flex-1">ပယ်ဖျက်မယ်</button>
-          <button type="button" onClick={confirm} disabled={loading || insufficient} className="btn-primary flex-1">
-            {loading ? "ဘွတ်ကင်လုပ်နေသည်…" : `အတည်ပြုမယ် · ${fmtMMK(total)}`}
+          <button type="button" onClick={onClose} className="btn-outline flex-1 py-3.5">{t("book.cancel")}</button>
+          <button type="button" onClick={confirm} disabled={loading || insufficient} className="btn-primary flex-1 py-3.5 text-base">
+            {loading ? t("book.confirming") : t("book.confirm", { total: fmtMMK(total) })}
           </button>
         </div>
       </div>

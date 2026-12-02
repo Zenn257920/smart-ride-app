@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizePhone } from "@/lib/phone";
 import { Car, Users, type LucideIcon } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 type Step = "email" | "otp" | "details";
 
@@ -12,6 +13,7 @@ const RESEND_COOLDOWN_SEC = 60;
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -49,7 +51,7 @@ export default function RegisterPage() {
       ok?: boolean;
     } | null;
     if (!res.ok) {
-      throw new Error(data?.error || "ထပ်ကြိုးစားကြည့်ပါ။");
+      throw new Error(data?.error || t("reg.tryAgain"));
     }
     return data ?? {};
   }
@@ -60,17 +62,17 @@ export default function RegisterPage() {
     setInfo("");
     const trimmed = email.trim();
     if (!trimmed) {
-      setError("အီးမေးလ် ထည့်ပါ။");
+      setError(t("reg.enterEmail"));
       return;
     }
     setLoading(true);
     try {
       await postJson("/api/auth/otp/send", { email: trimmed });
-      setInfo("အတည်ပြုကုဒ် ပို့လိုက်ပါပြီ။ သင့်အီးမေးလ်ကို စစ်ကြည့်ပါ။");
+      setInfo(t("reg.codeSent"));
       setStep("otp");
       setCooldown(RESEND_COOLDOWN_SEC);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ကုဒ် ပို့၍ မရပါ။ ထပ်ကြိုးစားကြည့်ပါ။");
+      setError(err instanceof Error ? err.message : t("reg.codeSendFail"));
     } finally {
       setLoading(false);
     }
@@ -81,7 +83,7 @@ export default function RegisterPage() {
     setError("");
     setInfo("");
     if (!/^\d{6}$/.test(otp.trim())) {
-      setError("ကုဒ်သည် ဂဏန်း ၆ လုံး ဖြစ်ရပါမည်။");
+      setError(t("reg.otpInvalid"));
       return;
     }
     setLoading(true);
@@ -90,11 +92,11 @@ export default function RegisterPage() {
         email: email.trim(),
         otp: otp.trim(),
       });
-      if (!data.token) throw new Error("အတည်ပြုချက် မရပါ။ ထပ်ကြိုးစားပါ။");
+      if (!data.token) throw new Error(t("reg.noToken"));
       setVerifiedToken(data.token);
       setStep("details");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ကုဒ် မှားနေပါသည်။ ထပ်ကြိုးစားပါ။");
+      setError(err instanceof Error ? err.message : t("reg.wrongCode"));
     } finally {
       setLoading(false);
     }
@@ -104,11 +106,11 @@ export default function RegisterPage() {
     e.preventDefault();
     setError("");
     if (password.length < 6) {
-      setError("စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။");
+      setError(t("reg.pwTooShort"));
       return;
     }
     if (password !== confirm) {
-      setError("စကားဝှက်နှစ်ခု မကိုက်ညီပါ။");
+      setError(t("reg.pwMismatch"));
       return;
     }
     setLoading(true);
@@ -126,7 +128,7 @@ export default function RegisterPage() {
       router.push(role === "driver" ? "/driver/register" : "/dashboard");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "စာရင်းသွင်း၍ မရပါ။ ထပ်ကြိုးစားကြည့်ပါ။");
+      setError(err instanceof Error ? err.message : t("reg.signupFail"));
     } finally {
       setLoading(false);
     }
@@ -135,16 +137,16 @@ export default function RegisterPage() {
   return (
     <div className="page-wrap max-w-md">
       <div className="card">
-        <h1 className="page-title">အကောင့်အသစ် ဖွင့်ပါ</h1>
-        <p className="section-sub">Innovix SharedRide Myanmar မှာ ပါဝင်ပါ — ရန်ကုန်မှာ စီးပါ၊ မောင်းပါ။</p>
+        <h1 className="page-title">{t("reg.title")}</h1>
+        <p className="section-sub">{t("reg.sub")}</p>
 
         {/* Step indicator */}
         <ol className="mt-5 flex items-center gap-2 text-xs">
           {(
             [
-              ["email", "၁။ အီးမေးလ်"],
-              ["otp", "၂။ ကုဒ် အတည်ပြုပါ"],
-              ["details", "၃။ အချက်အလက်"],
+              ["email", t("reg.step1")],
+              ["otp", t("reg.step2")],
+              ["details", t("reg.step3")],
             ] as [Step, string][]
           ).map(([key, label]) => (
             <li
@@ -163,7 +165,7 @@ export default function RegisterPage() {
         {step === "email" && (
           <form onSubmit={sendOtp} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="email" className="label">အီးမေးလ်</label>
+              <label htmlFor="email" className="label">{t("auth.email")}</label>
               <input
                 id="email"
                 className="input"
@@ -176,12 +178,12 @@ export default function RegisterPage() {
               />
             </div>
             <p className="text-sm text-forest/70 dark:text-mint/70">
-              အီးမေးလ်ကို အတည်ပြုကုဒ် (၆ လုံး) ပို့ပေးပါမယ်။ ကုဒ်ကို ရိုက်ထည့်ပြီးမှ အကောင့် ဖွင့်နိုင်ပါတယ်။
+              {t("reg.emailHint")}
             </p>
             {info ? <p className="rounded-[12px] bg-mint px-3 py-2 text-sm text-forest">{info}</p> : null}
             {error ? <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
-            <button type="submit" disabled={loading} className="btn-primary w-full">
-              {loading ? "ကုဒ် ပို့နေသည်…" : "အတည်ပြုကုဒ် ပို့မယ်"}
+            <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 text-base">
+              {loading ? t("reg.sendingCode") : t("reg.sendCode")}
             </button>
           </form>
         )}
@@ -189,11 +191,10 @@ export default function RegisterPage() {
         {step === "otp" && (
           <form onSubmit={verifyOtp} className="mt-6 space-y-4">
             <p className="text-sm text-forest/70 dark:text-mint/70">
-              <span className="font-medium text-forest dark:text-mint">{email.trim()}</span> သို့
-              ကုဒ် ပို့လိုက်ပါပြီ။ ကုဒ်ဟာ ၁၀ မိနစ်အတွင်းသာ အကျုံးဝင်ပါတယ်။
+              {t("reg.otpSentTo", { email: email.trim() })}
             </p>
             <div>
-              <label htmlFor="otp" className="label">အတည်ပြုကုဒ် (ဂဏန်း ၆ လုံး)</label>
+              <label htmlFor="otp" className="label">{t("reg.otpLabel")}</label>
               <input
                 id="otp"
                 className="input text-center text-2xl tracking-[0.5em]"
@@ -209,8 +210,8 @@ export default function RegisterPage() {
             </div>
             {info ? <p className="rounded-[12px] bg-mint px-3 py-2 text-sm text-forest">{info}</p> : null}
             {error ? <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
-            <button type="submit" disabled={loading} className="btn-primary w-full">
-              {loading ? "အတည်ပြုနေသည်…" : "အတည်ပြုမယ်"}
+            <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 text-base">
+              {loading ? t("reg.verifying") : t("reg.verifyBtn")}
             </button>
             <div className="flex items-center justify-between text-sm">
               <button
@@ -222,7 +223,7 @@ export default function RegisterPage() {
                 }}
                 className="font-medium text-forest underline dark:text-mint"
               >
-                အီးမေးလ် ပြောင်းမယ်
+                {t("reg.changeEmail")}
               </button>
               <button
                 type="button"
@@ -230,7 +231,7 @@ export default function RegisterPage() {
                 onClick={() => sendOtp()}
                 className="font-medium text-forest underline disabled:opacity-50 dark:text-mint"
               >
-                {cooldown > 0 ? `ကုဒ် ပြန်တောင်းရန် ${cooldown} စက္ကန့်` : "ကုဒ် ပြန်တောင်းမယ်"}
+                {cooldown > 0 ? t("reg.resendIn", { n: cooldown }) : t("reg.resend")}
               </button>
             </div>
           </form>
@@ -239,23 +240,23 @@ export default function RegisterPage() {
         {step === "details" && (
           <form onSubmit={completeSignup} className="mt-6 space-y-4">
             <p className="rounded-[12px] bg-mint px-3 py-2 text-sm text-forest">
-              အီးမေးလ် အတည်ပြုပြီးပါပြီ။ အကောင့် အချက်အလက်ကို ဖြည့်ပါ။
+              {t("reg.verifiedNote")}
             </p>
             <div>
-              <label htmlFor="name" className="label">အမည်အပြည့်အစုံ</label>
-              <input id="name" className="input" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="သင့်အမည်" required />
+              <label htmlFor="name" className="label">{t("reg.fullName")}</label>
+              <input id="name" className="input" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("reg.fullNamePh")} required />
             </div>
             <div>
-              <label htmlFor="phone" className="label">ဖုန်းနံပါတ်</label>
+              <label htmlFor="phone" className="label">{t("reg.phone")}</label>
               <input id="phone" className="input" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxxx" required />
             </div>
             <div>
-              <span className="label">အကောင့် အမျိုးအစား</span>
-              <div className="grid grid-cols-2 gap-3" role="group" aria-label="အကောင့် အမျိုးအစား">
+              <span className="label">{t("reg.accountType")}</span>
+              <div className="grid grid-cols-2 gap-3" role="group" aria-label={t("reg.accountType")}>
                 {(
                   [
-                    ["passenger", Users, "ခရီးသည်", "စီးမယ် — ခရီးရှာပြီး ဘွတ်ကင်လုပ်မယ်"],
-                    ["driver", Car, "ယာဉ်မောင်း", "မောင်းမယ် — ခရီးစဉ် ကမ်းလှမ်းမယ်"],
+                    ["passenger", Users, t("reg.passenger"), t("reg.passengerDesc")],
+                    ["driver", Car, t("reg.driver"), t("reg.driverDesc")],
                   ] as ["passenger" | "driver", LucideIcon, string, string][]
                 ).map(([value, icon, label, desc]) => {
                   const Icon = icon;
@@ -279,26 +280,26 @@ export default function RegisterPage() {
                 })}
               </div>
               <p className="mt-2 text-xs leading-relaxed text-forest/60 dark:text-mint/60">
-                အကောင့် အမျိုးအစားကို ဖွင့်ပြီးမှ ပြောင်း၍ မရပါ။ နှစ်မျိုးလုံး လုပ်ချင်ရင် အီးမေးလ် နှစ်ခုနဲ့ အကောင့် နှစ်ခု ဖွင့်ပါ။
+                {t("reg.typeNote")}
               </p>
             </div>
             <div>
-              <label htmlFor="password" className="label">စကားဝှက်</label>
-              <input id="password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="အနည်းဆုံး ၆ လုံး" required minLength={6} />
+              <label htmlFor="password" className="label">{t("auth.password")}</label>
+              <input id="password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("reg.pwMin")} required minLength={6} />
             </div>
             <div>
-              <label htmlFor="confirmPassword" className="label">စကားဝှက် အတည်ပြုပါ</label>
-              <input id="confirmPassword" className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="စကားဝှက်ကို ထပ်ရိုက်ပါ" required />
+              <label htmlFor="confirmPassword" className="label">{t("auth.confirmPassword")}</label>
+              <input id="confirmPassword" className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={t("reg.confirmPwPh")} required />
             </div>
             {error ? <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
-            <button type="submit" disabled={loading} className="btn-primary w-full">
-              {loading ? "အကောင့်ဖွင့်နေသည်…" : "စာရင်းသွင်းမယ်"}
+            <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 text-base">
+              {loading ? t("reg.creating") : t("reg.signupBtn")}
             </button>
           </form>
         )}
 
         <p className="mt-4 text-center text-sm text-forest/70 dark:text-mint/70">
-          အကောင့် ရှိပြီးသားလား? <Link href="/login" className="font-medium text-forest underline dark:text-mint">အကောင့်ဝင်ပါ</Link>
+          {t("reg.hasAccount")} <Link href="/login" className="font-medium text-forest underline dark:text-mint">{t("auth.loginTitle")}</Link>
         </p>
       </div>
     </div>

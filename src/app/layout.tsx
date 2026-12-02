@@ -6,6 +6,7 @@ import Nav from "@/components/Nav";
 import AdminShell from "@/components/AdminShell";
 import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
+import { LanguageProvider } from "@/lib/i18n";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
@@ -26,11 +27,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className={`${inter.variable} antialiased min-h-screen flex flex-col`}>
-        <Nav />
-        <AdminShell />
-        <main className="flex-1 min-w-0">{children}</main>
-        <Footer />
-        <BottomNav />
+        <LanguageProvider>
+          <Nav />
+          <AdminShell />
+          <main className="flex-1 min-w-0">{children}</main>
+          <Footer />
+          <BottomNav />
+        </LanguageProvider>
       </body>
     </html>
   );

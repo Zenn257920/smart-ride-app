@@ -21,6 +21,7 @@ import {
   type BookingLike,
   type RideLike,
 } from "@/lib/api";
+import { useLanguage } from "@/lib/i18n";
 
 const RideMap = dynamic(() => import("@/components/RideMap"), { ssr: false, loading: () => <div className="flex h-64 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">Loading map…</div> });
 
@@ -52,6 +53,7 @@ interface LiveTrip {
  * Only rendered for confirmed bookings whose trip has started/arrived.
  */
 function LiveTripView({ rideId }: { rideId: string }) {
+  const { t } = useLanguage();
   const [live, setLive] = useState<LiveTrip | null>(null);
   const [error, setError] = useState("");
 
@@ -65,19 +67,20 @@ function LiveTripView({ rideId }: { rideId: string }) {
           setError("");
         }
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Live view unavailable.");
+        if (!cancelled) setError(e instanceof Error ? e.message : t("rides.liveUnavailable"));
       }
     }
     void load();
-    const t = setInterval(load, 10_000);
+    const iv = setInterval(load, 10_000);
     return () => {
       cancelled = true;
-      clearInterval(t);
+      clearInterval(iv);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideId]);
 
   if (error && !live) return <p className="mt-3 text-sm text-red-700 dark:text-red-300">{error}</p>;
-  if (!live) return <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">Live trip ကို ဖွင့်နေသည်…</p>;
+  if (!live) return <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">{t("rides.liveLoading")}</p>;
 
   const markers = [
     ...(live.startLat != null && live.startLng != null ? [{ lat: live.startLat, lng: live.startLng, label: live.startLabel ?? "Start", color: "green" as const }] : []),
@@ -94,15 +97,15 @@ function LiveTripView({ rideId }: { rideId: string }) {
     <div className="mt-3 rounded-[12px] bg-mint-soft p-3 dark:bg-forest-soft">
       <p className="text-sm font-medium">
         {live.tripStatus === "arrived"
-          ? (<><Check aria-hidden className="mr-1 inline h-4 w-4" />ယာဉ်မောင်း ရောက်ရှိနေပါပြီ</>)
+          ? (<><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("rides.driverArrived")}</>)
           : live.locationFresh
-            ? "ခရီးစဉ် သွားနေသည် — ယာဉ်မောင်း တည်နေရာ live"
-            : "ခရီးစဉ် သွားနေသည် — ယာဉ်မောင်း တည်နေရာ အသစ်မရသေးပါ"}
+            ? t("rides.liveOnWay")
+            : t("rides.liveStale")}
       </p>
       {live.driverLocationAt ? (
         <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">
-          တည်နေရာ အပ်ဒိတ်: {fmtTime(live.driverLocationAt)}
-          {live.locationFresh ? "" : " (ဟောင်းနေသည် — ယာဉ်မောင်း အင်တာနက်/တည်နေရာ ဖွင့်ထားခြင်း ရှိ/မရှိ စစ်ပါ)"}
+          {t("rides.locationUpdated")}: {fmtTime(live.driverLocationAt)}
+          {live.locationFresh ? "" : ` ${t("rides.locationStaleNote")}`}
         </p>
       ) : null}
       <div className="mt-3">
@@ -112,10 +115,10 @@ function LiveTripView({ rideId }: { rideId: string }) {
   );
 }
 
-function tripStatusLabel(status: string): string {
-  if (status === "started") return "သွားနေသည်";
-  if (status === "arrived") return "ရောက်ရှိနေသည်";
-  return "မစရသေးပါ";
+function tripStatusLabel(status: string, t: (key: string) => string): string {
+  if (status === "started") return t("rides.statusStarted");
+  if (status === "arrived") return t("rides.statusArrived");
+  return t("rides.statusScheduled");
 }
 
 export default function MyRidesPage() {
@@ -127,6 +130,7 @@ export default function MyRidesPage() {
 }
 
 function MyRidesInner() {
+  const { t } = useLanguage();
   const [tab, setTab] = useState<Tab>("passenger");
   const [bookings, setBookings] = useState<BookingLike[]>([]);
   const [offers, setOffers] = useState<RideLike[]>([]);
@@ -156,8 +160,9 @@ function MyRidesInner() {
         setBookings(asArray<BookingLike>(bookingsRes.value));
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "သင့်ခရီးစဉ်များကို ဖွင့်၍ မရပါ။");
+      setError(e instanceof Error ? e.message : t("rides.loadFail"));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -193,11 +198,11 @@ function MyRidesInner() {
       // Feature B — a cash booking refunds nothing (nothing was ever
       // taken); the server says so in `note`, so show that instead of
       // the generic "refund back to your wallet" line.
-      setNotice(res.note ?? "ဘွတ်ကင်ကို ပယ်ဖျက်ပြီးပါပြီ။ ပြန်အမ်းငွေ ရှိပါက သင့်ငွေအိတ်ထဲ ပြန်ရောက်ပါမည်။");
+      setNotice(res.note ?? t("rides.cancelBookingDone"));
       setCancelTarget(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ဤဘွတ်ကင်ကို ပယ်ဖျက်၍ မရပါ။");
+      setError(err instanceof Error ? err.message : t("rides.cancelBookingFail"));
       setCancelTarget(null);
     }
   }
@@ -206,10 +211,10 @@ function MyRidesInner() {
     setError("");
     try {
       await apiFetch(`/api/rides/${ride.id}/cancel`, { method: "POST", body: JSON.stringify({}) });
-      setNotice("ခရီးစဉ် ကမ်းလှမ်းမှုကို ပယ်ဖျက်ပြီးပါပြီ။");
+      setNotice(t("rides.cancelOfferDone"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ဤခရီးစဉ်ကို ပယ်ဖျက်၍ မရပါ။");
+      setError(err instanceof Error ? err.message : t("rides.cancelOfferFail"));
     }
   }
 
@@ -220,10 +225,10 @@ function MyRidesInner() {
     setError("");
     try {
       await apiFetch(`/api/rides/${ride.id}/complete`, { method: "POST", body: JSON.stringify({ noShowBookingIds: [] }) });
-      setNotice("ခရီးစဉ် ပြီးဆုံးပါပြီ။ ခရီးသည်များ သင့်ကို အဆင့်သတ်မှတ်နိုင်ပါပြီ။");
+      setNotice(t("rides.completeDone"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ဤခရီးစဉ်ကို ပြီးဆုံးကြောင်း အတည်ပြု၍ မရပါ။");
+      setError(err instanceof Error ? err.message : t("rides.completeFail"));
     }
   }
 
@@ -236,12 +241,12 @@ function MyRidesInner() {
         method: "POST",
         body: JSON.stringify({ bookingId: ratingTarget.id, stars, comment: comment.trim() }),
       });
-      setRatingMsg("ကျေးဇူးတင်ပါတယ် — သင့်အဆင့်သတ်မှတ်ချက်ကို သိမ်းပြီးပါပြီ။");
+      setRatingMsg(t("rides.ratingThanks"));
       setRatingTarget(null);
       setComment("");
       setStars(5);
     } catch (err) {
-      setRatingMsg(err instanceof Error ? err.message : "အဆင့်သတ်မှတ်ချက်ကို သိမ်း၍ မရပါ။");
+      setRatingMsg(err instanceof Error ? err.message : t("rides.ratingFail"));
     } finally {
       setRatingBusy(false);
     }
@@ -253,26 +258,26 @@ function MyRidesInner() {
 
   return (
     <div className="page-wrap">
-      <h1 className="page-title">ကျွန်တော့်ခရီးစဉ်များ</h1>
-      <p className="section-sub">သင် ဘွတ်ကင်လုပ်ထားသော ခရီးစဉ်များနှင့် သင် ကမ်းလှမ်းထားသော ခရီးစဉ်များ။</p>
+      <h1 className="page-title">{t("rides.title")}</h1>
+      <p className="section-sub">{t("rides.sub")}</p>
 
       {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{notice}</p> : null}
       {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
 
       <div className="mt-5 flex gap-2">
-        {(["passenger", "driver"] as const).map((t) => (
-          <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className={`btn ${tab === t ? "btn-primary" : "btn-outline"}`}>
-            {t === "passenger" ? `ခရီးသည် (${bookings.length})` : `ယာဉ်မောင်း (${offers.length})`}
+        {(["passenger", "driver"] as const).map((tb) => (
+          <button key={tb} type="button" onClick={() => setTab(tb)} aria-pressed={tab === tb} className={`btn ${tab === tb ? "btn-primary" : "btn-outline"}`}>
+            {tb === "passenger" ? t("rides.passengerTab", { n: bookings.length }) : t("rides.driverTab", { n: offers.length })}
           </button>
         ))}
       </div>
 
       {loading ? (
-        <p className="mt-5 text-sm text-forest/60 dark:text-mint/60">သင့်ခရီးစဉ်များကို ဖွင့်နေသည်…</p>
+        <p className="mt-5 text-sm text-forest/60 dark:text-mint/60">{t("rides.loading")}</p>
       ) : tab === "passenger" ? (
         <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {bookings.length === 0 ? (
-            <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">ဘွတ်ကင်တစ်ခု မှ မရှိသေးပါ။ ခရီးစဉ် ရှာပြီး စတင်ပါ။</p></div>
+            <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noBookings")}</p></div>
           ) : (
             bookings.map((b) => {
               const ride = bookingRide(b);
@@ -286,54 +291,54 @@ function MyRidesInner() {
                   <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
                     {ride ? `${rideDriverName(ride)} · ${rideCar(ride)} ${ridePlate(ride)} · ${fmtTime(rideTime(ride))}` : fmtTime(b.departureTime ?? b.departure_time)}
                   </p>
-                  {avg ? <p className="mt-1 text-sm">ယာဉ်မောင်း အဆင့်: <Star aria-hidden className="mr-0.5 inline h-4 w-4 fill-current" />{avg.average.toFixed(1)} ({avg.count} ခု)</p> : null}
+                  {avg ? <p className="mt-1 text-sm">{t("rides.driverRating")}: <Star aria-hidden className="mr-0.5 inline h-4 w-4 fill-current" />{avg.average.toFixed(1)} {t("rides.ratingsCount", { n: avg.count })}</p> : null}
                   {/* D3: the driver's phone, shown only for a confirmed /
                       completed booking — the server drops the key
                       otherwise. */}
                   {ride && rideDriverPhone(ride) ? (
                     <p className="mt-2 text-sm">
-                      ယာဉ်မောင်း ဖုန်း:{" "}
+                      {t("rides.driverPhone")}:{" "}
                       <a href={`tel:${rideDriverPhone(ride)}`} className="font-medium underline">
                         <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {rideDriverPhone(ride)}
                       </a>
                     </p>
                   ) : null}
                   {ride && b.status === "confirmed" ? (
-                    <p className="mt-1 text-sm">ခရီးစဉ် အခြေအနေ: {tripStatusLabel(rideTripStatus(ride))}</p>
+                    <p className="mt-1 text-sm">{t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(ride), t)}</p>
                   ) : null}
                   {/* D4: live tracking while the trip is under way. */}
                   {ride && b.status === "confirmed" && (rideTripStatus(ride) === "started" || rideTripStatus(ride) === "arrived") ? (
                     <LiveTripView rideId={ride.id} />
                   ) : null}
                   <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                    <p>Fare: {fmtMMK(b.fareShare ?? b.fare_share)}</p>
-                    <p>App fee: {fmtMMK(b.appFee ?? b.app_fee)}</p>
-                    <p>Total: <span className="font-medium">{fmtMMK(b.totalPrice ?? b.total_price)}</span></p>
+                    <p>{t("rides.fare")}: {fmtMMK(b.fareShare ?? b.fare_share)}</p>
+                    <p>{t("rides.appFee")}: {fmtMMK(b.appFee ?? b.app_fee)}</p>
+                    <p>{t("rides.total")}: <span className="font-medium">{fmtMMK(b.totalPrice ?? b.total_price)}</span></p>
                     {/* Feature B — payment badge. Cash is paid to the
                         driver in person, so the amount to hand over is
                         shown; e-wallet was already paid from the wallet. */}
                     {(b.paymentMethod ?? b.payment_method) === "cash" ? (
                       <p className="col-span-2">
                         <span className="inline-block rounded-full border border-forest/30 bg-mint-soft px-2.5 py-1 text-xs font-medium text-forest dark:border-mint/40 dark:bg-forest-soft dark:text-mint">
-                          <Banknote aria-hidden className="mr-1 inline h-3.5 w-3.5" />ငွေသား — ယာဉ်မောင်းကို {fmtMMK(b.totalPrice ?? b.total_price)} ပေးပါ
+                          <Banknote aria-hidden className="mr-1 inline h-3.5 w-3.5" />{t("rides.cashPay", { amount: fmtMMK(b.totalPrice ?? b.total_price) })}
                         </span>
                       </p>
                     ) : (
                       <p>
                         <span className="inline-block rounded-full bg-mint-soft px-2.5 py-1 text-xs text-forest/70 dark:bg-forest-soft dark:text-mint/70">
-                          <CreditCard aria-hidden className="mr-1 inline h-3.5 w-3.5" />E-Wallet — ငွေအိတ်မှ ပေးပြီးပါပြီ
+                          <CreditCard aria-hidden className="mr-1 inline h-3.5 w-3.5" />{t("rides.walletPaid")}
                         </span>
                       </p>
                     )}
-                    <p>Status: {b.status ?? "—"}</p>
-                    <p>Seats: {b.seats ?? 1}</p>
+                    <p>{t("rides.status")}: {b.status ?? "—"}</p>
+                    <p>{t("rides.seats")}: {b.seats ?? 1}</p>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {cancellable ? (
-                      <button type="button" className="btn-outline" onClick={() => setCancelTarget(b)}>ဘွတ်ကင်ပယ်ဖျက်မယ်</button>
+                      <button type="button" className="btn-outline" onClick={() => setCancelTarget(b)}>{t("rides.cancelBooking")}</button>
                     ) : null}
                     {rateable ? (
-                      <button type="button" className="btn-primary" onClick={() => { setRatingTarget(b); setRatingMsg(""); }}><Star aria-hidden className="mr-1 inline h-4 w-4 fill-current" />ယာဉ်မောင်းကို အဆင့်သတ်မှတ်မယ်</button>
+                      <button type="button" className="btn-primary" onClick={() => { setRatingTarget(b); setRatingMsg(""); }}><Star aria-hidden className="mr-1 inline h-4 w-4 fill-current" />{t("rides.rateDriver")}</button>
                     ) : null}
                   </div>
                 </article>
@@ -344,22 +349,22 @@ function MyRidesInner() {
       ) : (
         <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {offers.length === 0 ? (
-            <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">ခရီးစဉ် တစ်ခုမှ မကမ်းလှမ်းရသေးပါ။</p></div>
+            <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noOffers")}</p></div>
           ) : (
             offers.map((r) => (
               <article key={r.id} className="card">
                 <p className="font-medium">{rideStart(r)} → {rideEnd(r)}</p>
                 <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                  {fmtTime(rideTime(r))} · {rideCar(r)} {ridePlate(r)} · Status: {r.status ?? "—"}
+                  {fmtTime(rideTime(r))} · {rideCar(r)} {ridePlate(r)} · {t("rides.status")}: {r.status ?? "—"}
                 </p>
                 {(r.status === "open" || r.status === "full") ? (
-                  <p className="mt-1 text-sm">ခရီးစဉ် အခြေအနေ: {tripStatusLabel(rideTripStatus(r))}</p>
+                  <p className="mt-1 text-sm">{t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(r), t)}</p>
                 ) : null}
                 {/* D3: passenger phones — the ?mine=1 response includes
                     them only for the ride's own driver, confirmed
                     bookings only. */}
                 <p className="mt-2 text-sm">
-                  Passengers: {ridePassengers(r).length ? ridePassengers(r).map((p, i) => (
+                  {t("rides.passengers")}: {ridePassengers(r).length ? ridePassengers(r).map((p, i) => (
                     <span key={p.id ?? i}>
                       {i > 0 ? ", " : ""}
                       {p.name}
@@ -370,16 +375,16 @@ function MyRidesInner() {
                         </>
                       ) : null}
                     </span>
-                  )) : "None yet"}
+                  )) : t("rides.noneYet")}
                 </p>
                 {(r.status === "open" || r.status === "full") ? (
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <button type="button" className="btn-primary" onClick={() => completeOffer(r)}>ပြီးဆုံးကြောင်း အတည်ပြုမယ်</button>
-                    <button type="button" className="btn-outline" onClick={() => cancelOffer(r)}>ခရီးစဉ် ပယ်ဖျက်မယ်</button>
+                    <button type="button" className="btn-primary" onClick={() => completeOffer(r)}>{t("rides.completeRide")}</button>
+                    <button type="button" className="btn-outline" onClick={() => cancelOffer(r)}>{t("rides.cancelRide")}</button>
                   </div>
                 ) : null}
                 {r.status === "completed" ? (
-                  <p className="mt-2 text-sm font-medium text-forest dark:text-mint"><Check aria-hidden className="mr-1 inline h-4 w-4" />ပြီးဆုံးပါပြီ</p>
+                  <p className="mt-2 text-sm font-medium text-forest dark:text-mint"><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("rides.completed")}</p>
                 ) : null}
               </article>
             ))
@@ -388,29 +393,29 @@ function MyRidesInner() {
       )}
 
       {cancelTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label="Cancel booking">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label={t("rides.cancelTitle")}>
           <div className="card w-full max-w-sm">
-            <h2 className="text-lg font-medium">ဤဘွတ်ကင်ကို ပယ်ဖျက်မလား?</h2>
+            <h2 className="text-lg font-medium">{t("rides.cancelTitle")}</h2>
             <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">
-              ပယ်ဖျက်လိုက်လျှင် သင့်ထိုင်ခုံ လွတ်သွားပါမည်။ ပယ်ဖျက်မှုစည်းကမ်းအရ ပြန်အမ်းငွေ ရှိပါက သင့်ငွေအိတ်ထဲ ပြန်ရောက်ပါမည်။
+              {t("rides.cancelBody")}
             </p>
             {(cancelTarget.paymentMethod ?? cancelTarget.payment_method) === "cash" ? (
               <p className="mt-2 text-sm font-medium text-forest dark:text-mint">
-                <Banknote aria-hidden className="mr-1 inline h-4 w-4" />ငွေသားဖြင့် ဘွတ်ကင်လုပ်ထားသောကြောင့် ပေးချေထားခြင်း မရှိသေးပါ — ပယ်ဖျက်လျှင် ပြန်အမ်းငွေ မရှိပါ။
+                <Banknote aria-hidden className="mr-1 inline h-4 w-4" />{t("rides.cancelCashNote")}
               </p>
             ) : null}
             <div className="mt-5 flex gap-3">
-              <button type="button" className="btn-outline flex-1" onClick={() => setCancelTarget(null)}>ဘွတ်ကင်ကို ဆက်ထားမယ်</button>
-              <button type="button" className="btn-danger flex-1" onClick={cancelBooking}>ဟုတ်ကဲ့၊ ပယ်ဖျက်မယ်</button>
+              <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setCancelTarget(null)}>{t("rides.keepBooking")}</button>
+              <button type="button" className="btn-danger flex-1 py-3.5" onClick={cancelBooking}>{t("rides.confirmCancel")}</button>
             </div>
           </div>
         </div>
       ) : null}
 
       {ratingTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label="Rate driver">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label={t("rides.rateTitle")}>
           <div className="card w-full max-w-sm">
-            <h2 className="text-lg font-medium">ယာဉ်မောင်းကို အဆင့်သတ်မှတ်ပါ</h2>
+            <h2 className="text-lg font-medium">{t("rides.rateTitle")}</h2>
             <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
               {bookingRide(ratingTarget) ? rideDriverName(bookingRide(ratingTarget)!) : "Driver"}
             </p>
@@ -421,12 +426,12 @@ function MyRidesInner() {
                 </button>
               ))}
             </div>
-            <label htmlFor="ratingComment" className="label mt-4">Comment (optional)</label>
+            <label htmlFor="ratingComment" className="label mt-4">{t("rides.commentLabel")}</label>
             <textarea id="ratingComment" className="input min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="How was the ride?" />
             {ratingMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{ratingMsg}</p> : null}
             <div className="mt-5 flex gap-3">
-              <button type="button" className="btn-outline flex-1" onClick={() => setRatingTarget(null)}>ပိတ်မယ်</button>
-              <button type="button" className="btn-primary flex-1" disabled={ratingBusy} onClick={submitRating}>{ratingBusy ? "သိမ်းနေသည်…" : "အဆင့်သတ်မှတ်ချက် သိမ်းမယ်"}</button>
+              <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setRatingTarget(null)}>{t("rides.close")}</button>
+              <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={ratingBusy} onClick={submitRating}>{ratingBusy ? t("rides.saving") : t("rides.saveRating")}</button>
             </div>
           </div>
         </div>

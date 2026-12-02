@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { routeMatcher } from "@/lib/matching";
 import { fmtMMK } from "@/lib/api";
 import type { LatLng } from "@/lib/api";
+import { useLanguage } from "@/lib/i18n";
 
 interface PricePreviewProps {
   start?: LatLng | null;
@@ -24,6 +25,7 @@ interface PricePreviewProps {
  * distanceKm prop any more: no caller may pass a road distance in.
  */
 export default function PricePreview({ start, end, passengerCount = 1, label }: PricePreviewProps) {
+  const { t } = useLanguage();
   const preview = useMemo(() => {
     if (!start || !end) return null;
     const km = routeMatcher.calculateDistance(start.lat, start.lng, end.lat, end.lng);
@@ -35,23 +37,23 @@ export default function PricePreview({ start, end, passengerCount = 1, label }: 
   if (!preview) {
     return (
       <div className="rounded-[12px] bg-mint-soft px-4 py-3 text-sm text-forest/70 dark:bg-forest-soft dark:text-mint/70">
-        ဈေးနှုန်းကို ကြည့်ရန် ထွက်မည့်နေရာနှင့် ဦးတည်ရာကို ရွေးပါ။
+        {t("price.pickBoth")}
       </div>
     );
   }
 
   return (
     <div className="rounded-[12px] bg-mint-soft px-4 py-3 text-sm dark:bg-forest-soft">
-      <p className="font-medium text-forest dark:text-mint">{label ?? "ဈေးနှုန်း ခန့်မှန်းချက်"}</p>
+      <p className="font-medium text-forest dark:text-mint">{label ?? t("price.estimate")}</p>
       <dl className="mt-2 space-y-1 text-forest/80 dark:text-mint/80">
-        <div className="flex justify-between"><dt>အကွာအဝေး</dt><dd>{preview.km.toFixed(1)} km</dd></div>
-        <div className="flex justify-between"><dt>အခြေခံခရီးစဉ်ခ</dt><dd>{fmtMMK(preview.est.basePrice)}</dd></div>
+        <div className="flex justify-between"><dt>{t("price.distance")}</dt><dd>{preview.km.toFixed(1)} km</dd></div>
+        <div className="flex justify-between"><dt>{t("price.baseFare")}</dt><dd>{fmtMMK(preview.est.basePrice)}</dd></div>
         {preview.est.savings > 0 ? (
-          <div className="flex justify-between"><dt>မျှဝေစီးလို့ သက်သာသောငွေ</dt><dd>−{fmtMMK(preview.est.savings)}</dd></div>
+          <div className="flex justify-between"><dt>{t("price.sharedSavings")}</dt><dd>−{fmtMMK(preview.est.savings)}</dd></div>
         ) : null}
-        <div className="flex justify-between"><dt>အက်ပ်အခွန် (5%)</dt><dd>{fmtMMK(preview.est.appCommissionTotal)}</dd></div>
+        <div className="flex justify-between"><dt>{t("price.appFee")}</dt><dd>{fmtMMK(preview.est.appCommissionTotal)}</dd></div>
         <div className="flex justify-between border-t border-forest/10 pt-1.5 font-medium text-forest dark:border-mint/10 dark:text-mint">
-          <dt>{passengerCount > 1 ? `တစ်ဦးလျှင် (${passengerCount} ဦး မျှဝေစီးလျှင်)` : "စုစုပေါင်း"}</dt>
+          <dt>{passengerCount > 1 ? t("price.perPerson", { n: passengerCount }) : t("price.total")}</dt>
           <dd>{fmtMMK(preview.est.discountedPrice)}</dd>
         </div>
       </dl>

@@ -3,8 +3,10 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { useLanguage } from "@/lib/i18n";
 
 export default function ForgotPasswordPage() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -13,7 +15,7 @@ export default function ForgotPasswordPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError("အီးမေးလ် လိပ်စာ မှန်အောင် ရိုက်ထည့်ပါ။");
+      setError(t("auth.invalidEmail"));
       return;
     }
     setError("");
@@ -27,13 +29,13 @@ export default function ForgotPasswordPage() {
       });
       if (result.error) {
         setError(
-          result.error.message ?? "Reset link ပို့၍ မရပါ။ ထပ်ကြိုးစားကြည့်ပါ။",
+          result.error.message ?? t("auth.sendFail"),
         );
         return;
       }
       setIsSent(true);
     } catch {
-      setError("ချိတ်ဆက်၍ မရပါ။ ထပ်ကြိုးစားကြည့်ပါ။");
+      setError(t("auth.connectFail"));
     } finally {
       setIsSubmitting(false);
     }
@@ -42,22 +44,21 @@ export default function ForgotPasswordPage() {
   return (
     <div className="page-wrap max-w-md">
       <div className="card">
-        <h1 className="page-title">စကားဝှက် မေ့သွားလား?</h1>
+        <h1 className="page-title">{t("auth.forgotTitle")}</h1>
         <p className="section-sub">
           {isSent
-            ? `If an account exists for ${email.trim()}, a password reset link is on its way.`
-            : "အကောင့်အီးမေးလ်ကို ရိုက်ထည့်ပါ — စကားဝှက်အသစ်ရွေးဖို့ လင့်ခ်ပို့ပေးပါမယ်။"}
+            ? t("auth.forgotSentSub", { email: email.trim() })
+            : t("auth.forgotSub")}
         </p>
         {isSent ? (
           <p className="mt-6 text-sm text-forest/70 dark:text-mint/70">
-            The link expires in 1 hour. Didn&apos;t get the email? Check
-            your spam folder, or try again.
+            {t("auth.forgotSentNote")}
           </p>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             <div>
               <label htmlFor="forgot-email" className="label">
-                အီးမေးလ်
+                {t("auth.email")}
               </label>
               <input
                 id="forgot-email"
@@ -81,19 +82,19 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn-primary w-full"
+              className="btn-primary w-full py-3.5 text-base"
             >
-              {isSubmitting ? "ပို့နေသည်…" : "Reset link ပို့မယ်"}
+              {isSubmitting ? t("auth.sending") : t("auth.sendLink")}
             </button>
           </form>
         )}
         <p className="mt-4 text-center text-sm text-forest/70 dark:text-mint/70">
-          စကားဝှက် မှတ်မိပြီလား?{" "}
+          {t("auth.remembered")}{" "}
           <Link
             href="/login"
             className="font-medium text-forest underline dark:text-mint"
           >
-            အကောင့်ဝင်ပါ
+            {t("auth.loginTitle")}
           </Link>
         </p>
       </div>

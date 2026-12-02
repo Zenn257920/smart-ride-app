@@ -20,6 +20,7 @@ import {
   type RideLike,
 } from "@/lib/api";
 import { Phone } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 interface RideCardProps {
   ride: RideLike;
@@ -29,7 +30,14 @@ interface RideCardProps {
   showMatch?: boolean;
 }
 
+/**
+ * Trip-ticket ride card. A taxi ticket leads with the price and the
+ * route, not a grid of small labels: big total on the right, the
+ * route as a visual timeline on the left, driver + car + plate as one
+ * row, and one big Book button. Same data and same APIs as before.
+ */
 export default function RideCard({ ride, selected, onSelect, onBook, showMatch = true }: RideCardProps) {
+  const { t } = useLanguage();
   const match = rideMatch(ride);
   const total = rideTotal(ride);
   const fare = rideFareShare(ride);
@@ -38,6 +46,7 @@ export default function RideCard({ ride, selected, onSelect, onBook, showMatch =
   const seatsTotal = rideSeatsTotal(ride);
   const passengers = ridePassengers(ride);
   const dist = rideDistance(ride);
+  const driverName = rideDriverName(ride);
 
   return (
     <article
@@ -47,69 +56,95 @@ export default function RideCard({ ride, selected, onSelect, onBook, showMatch =
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-base font-medium text-forest dark:text-mint">
-            {rideStart(ride)} → {rideEnd(ride)}
+        {/* Route timeline */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-forest dark:bg-mint" aria-hidden />
+            <p className="min-w-0 truncate text-base font-medium text-forest dark:text-mint">{rideStart(ride)}</p>
+          </div>
+          <div className="ml-[4px] h-4 border-l-2 border-dashed border-forest/30 dark:border-mint/30" aria-hidden />
+          <div className="flex items-start gap-2.5">
+            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border-2 border-forest bg-white dark:border-mint dark:bg-[#1a3a24]" aria-hidden />
+            <p className="min-w-0 truncate text-base font-medium text-forest dark:text-mint">{rideEnd(ride)}</p>
+          </div>
+          <p className="mt-2 pl-5 text-sm text-forest/70 dark:text-mint/70">
+            {fmtTime(rideTime(ride))}
+            {dist != null ? ` · ${dist.toFixed(1)} km` : ""}
           </p>
-          <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">{fmtTime(rideTime(ride))}</p>
         </div>
-        {showMatch && match != null ? (
-          <span className="badge shrink-0">{Math.round(match)}% ကိုက်ညီသည်</span>
+        {/* Price — the first thing a rider scans for */}
+        <div className="shrink-0 text-right">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-forest/50 dark:text-mint/50">{t("card.total")}</p>
+          <p className="text-2xl font-medium leading-tight text-forest dark:text-mint">
+            {total != null ? fmtMMK(total) : "—"}
+          </p>
+          {showMatch && match != null ? (
+            <span className="badge mt-1">{t("card.match", { n: Math.round(match) })}</span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Seats */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {seats != null ? (
+          <span className="badge">{t("card.seatsLeft", { n: seats })}{seatsTotal != null ? ` / ${seatsTotal}` : ""}</span>
+        ) : null}
+        {ride.savings != null && Number(ride.savings) > 0 ? (
+          <span className="badge">{t("card.youSave")}: {fmtMMK(Number(ride.savings))}</span>
         ) : null}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <p className="min-w-0 truncate"><span className="text-forest/60 dark:text-mint/60">ယာဉ်မောင်း: </span>{rideDriverName(ride)}</p>
-        <p className="min-w-0 truncate"><span className="text-forest/60 dark:text-mint/60">ယာဉ်: </span>{rideCar(ride) || "—"}{ridePlate(ride) ? ` · ${ridePlate(ride)}` : ""}</p>
-        <p><span className="text-forest/60 dark:text-mint/60">ထိုင်ခုံ: </span>{seats ?? "—"}{seatsTotal != null ? ` / ${seatsTotal}` : ""}</p>
-        <p>
-          <span className="text-forest/60 dark:text-mint/60">ခရီးသည်: </span>
-          {passengers.length === 0 ? (
-            "မရှိသေးပါ"
-          ) : (
-            passengers.map((p, i) => (
-              <span key={p.id ?? i}>
-                {i > 0 ? ", " : ""}
-                {p.name}
-                {/* D3: phone is only in the data when the server scoped
-                    it to this viewer (the ride's driver, confirmed
-                    booking) — search lists never carry it. */}
-                {p.phone ? (
-                  <>
-                    {" "}
-                    <a href={`tel:${p.phone}`} onClick={(e) => e.stopPropagation()} className="underline">
-                      <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {p.phone}
-                    </a>
-                  </>
-                ) : null}
-              </span>
-            ))
-          )}
-        </p>
-        {dist != null ? <p><span className="text-forest/60 dark:text-mint/60">အကွာအဝေး: </span>{dist.toFixed(1)} km</p> : null}
-        {ride.savings != null && Number(ride.savings) > 0 ? (
-          <p className="text-forest"><span className="text-forest/60 dark:text-mint/60">သင်သက်သာမည့်ငွေ: </span>{fmtMMK(Number(ride.savings))}</p>
-        ) : null}
+      {/* Driver row */}
+      <div className="mt-3 flex items-center gap-3 border-t border-forest/10 pt-3 dark:border-mint/10">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mint text-base font-medium text-forest" aria-hidden>
+          {(driverName || "?").charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-forest dark:text-mint">{driverName}</p>
+          <p className="truncate text-sm text-forest/60 dark:text-mint/60">
+            {rideCar(ride) || "—"}{ridePlate(ride) ? ` · ${ridePlate(ride)}` : ""}
+          </p>
+        </div>
       </div>
+
+      {passengers.length > 0 ? (
+        <p className="mt-2 truncate text-sm text-forest/60 dark:text-mint/60">
+          <span>{t("card.passengers")}: </span>
+          {passengers.map((p, i) => (
+            <span key={p.id ?? i}>
+              {i > 0 ? ", " : ""}
+              {p.name}
+              {/* D3: phone is only in the data when the server scoped
+                  it to this viewer (the ride's driver, confirmed
+                  booking) — search lists never carry it. */}
+              {p.phone ? (
+                <>
+                  {" "}
+                  <a href={`tel:${p.phone}`} onClick={(e) => e.stopPropagation()} className="underline">
+                    <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {p.phone}
+                  </a>
+                </>
+              ) : null}
+            </span>
+          ))}
+        </p>
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-forest/10 pt-3 dark:border-mint/10">
-        <div className="text-sm">
-          {fare != null ? <p>ခရီးစဉ်ခ ဝေစု: <span className="font-medium">{fmtMMK(fare)}</span></p> : null}
-          {fee != null ? <p className="text-forest/60 dark:text-mint/60">အက်ပ်အခွန် (5%): {fmtMMK(fee)}</p> : null}
-          <p className="mt-1 text-base font-medium text-forest dark:text-mint">
-            စုစုပေါင်း: {total != null ? fmtMMK(total) : "—"}
-          </p>
+        <div className="text-sm text-forest/60 dark:text-mint/60">
+          {fare != null ? <p>{t("card.fareShare")}: <span className="font-medium text-forest dark:text-mint">{fmtMMK(fare)}</span></p> : null}
+          {fee != null ? <p>{t("card.appFee")}: {fmtMMK(fee)}</p> : null}
         </div>
         {onBook ? (
           <button
             type="button"
-            className="btn-primary"
+            className="btn-primary w-full py-3.5 text-base sm:w-auto"
             onClick={(e) => {
               e.stopPropagation();
               onBook(ride);
             }}
           >
-            အခုပဲ ဘွတ်ကင်လုပ်မယ်
+            {t("card.book")}
           </button>
         ) : null}
       </div>

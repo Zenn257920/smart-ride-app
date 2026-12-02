@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, asArray, fmtTime, type NotificationLike } from "@/lib/api";
 import { Bell } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 export default function NotificationsBell() {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationLike[]>([]);
   const ref = useRef<HTMLDivElement>(null);
@@ -51,7 +53,7 @@ export default function NotificationsBell() {
           setOpen((v) => !v);
           if (!open) load();
         }}
-        aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
+        aria-label={unread ? t("bell.unread", { n: unread }) : t("bell.title")}
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-mint hover:bg-white/10"
       >
         <Bell aria-hidden className="h-5 w-5" />
@@ -64,18 +66,18 @@ export default function NotificationsBell() {
       {open ? (
         <div className="fixed inset-x-4 top-[4.5rem] z-50 overflow-hidden rounded-[20px] bg-white shadow-[0_8px_32px_rgba(30,73,39,0.25)] ring-1 ring-forest/10 dark:bg-[#1a3a24] dark:ring-mint/10 sm:inset-x-auto sm:right-4 sm:w-[22rem]">
           <div className="flex items-center justify-between border-b border-forest/10 px-4 py-3 dark:border-mint/10">
-            <span className="text-sm font-medium text-forest dark:text-mint">Notifications</span>
+            <span className="text-sm font-medium text-forest dark:text-mint">{t("bell.title")}</span>
             <button type="button" onClick={markAllRead} className="text-xs text-forest/70 underline hover:text-forest dark:text-mint/70 dark:hover:text-mint">
-              Mark all read
+              {t("bell.markAll")}
             </button>
           </div>
           <div className="max-h-80 overflow-y-auto">
             {items.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-forest/60 dark:text-mint/60">No notifications yet.</p>
+              <p className="px-4 py-6 text-center text-sm text-forest/60 dark:text-mint/60">{t("bell.empty")}</p>
             ) : (
               items.slice(0, 20).map((n) => (
                 <div key={n.id} className={`border-b border-forest/5 px-4 py-3 last:border-0 dark:border-mint/5 ${n.read ? "" : "bg-mint-soft dark:bg-forest-soft/40"}`}>
-                  <p className="break-words text-sm text-forest dark:text-mint">{n.message ?? "Notification"}</p>
+                  <p className="break-words text-sm text-forest dark:text-mint">{n.message ?? t("bell.fallback")}</p>
                   <p className="mt-0.5 text-xs text-forest/50 dark:text-mint/50">{fmtTime(n.createdAt ?? n.created_at)}</p>
                 </div>
               ))

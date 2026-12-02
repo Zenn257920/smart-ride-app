@@ -5,6 +5,7 @@ import AuthGuard from "@/components/AuthGuard";
 import { apiFetch, asArray, fmtMMK, fmtTime, type WalletTx } from "@/lib/api";
 import { MAX_PROOF_IMAGE_BASE64_CHARS } from "@/lib/payment-settings";
 import { Camera, Check, Hourglass, X } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 
 // Feature A — guided manual top-up (2026-11-23):
 //   Step 1: amount + provider (a provider with no enabled receiving
@@ -30,6 +31,7 @@ export default function WalletPage() {
 }
 
 function WalletInner() {
+  const { t } = useLanguage();
   const [balance, setBalance] = useState<number | null>(null);
   // D8a: prepayments held for ride requests still 'open' — already out
   // of the spendable balance, shown separately so the user can tell
@@ -72,7 +74,7 @@ function WalletInner() {
         setTopupMethod(settings[0].provider as "KBZPay" | "WavePay");
       }
     } catch (e) {
-      setPaySettingsError(e instanceof Error ? e.message : "Could not load payment accounts.");
+      setPaySettingsError(e instanceof Error ? e.message : t("wallet.loadAccountsFail"));
     }
   }
 
@@ -117,24 +119,24 @@ function WalletInner() {
     setTopupError("");
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setTopupError("ပုံဖိုင် (JPG/PNG) သာ ရွေးပါ။");
+      setTopupError(t("wallet.proofImageOnly"));
       return;
     }
     if (file.size > 1024 * 1024) {
-      setTopupError("ပုံက 1 MB ထက် ကြီးနေပါတယ် — ပိုသေးတဲ့ ပုံ ရွေးပါ။");
+      setTopupError(t("wallet.proofTooBig"));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result ?? "");
       if (dataUrl.length > MAX_PROOF_IMAGE_BASE64_CHARS + 30) {
-        setTopupError("ပုံက 1 MB ထက် ကြီးနေပါတယ် — ပိုသေးတဲ့ ပုံ ရွေးပါ။");
+        setTopupError(t("wallet.proofTooBig"));
         return;
       }
       setTopupProof(dataUrl);
       setTopupProofName(file.name);
     };
-    reader.onerror = () => setTopupError("ပုံကို ဖတ်မရပါ — ထပ်စမ်းပါ။");
+    reader.onerror = () => setTopupError(t("wallet.proofReadFail"));
     reader.readAsDataURL(file);
   }
 
@@ -161,7 +163,7 @@ function WalletInner() {
       setHeldPrepayments(typeof bal.heldPrepayments === "number" ? bal.heldPrepayments : 0);
       setTxs(asArray<WalletTx>(list));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load your wallet.");
+      setError(e instanceof Error ? e.message : t("wallet.loadFail"));
     } finally {
       setLoading(false);
     }
@@ -169,6 +171,7 @@ function WalletInner() {
 
   useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pendingTopups = txs.filter((t) => t.type === "topup" && t.status === "pending");
@@ -177,11 +180,11 @@ function WalletInner() {
     const amount = Number(topupAmount);
     setTopupError("");
     if (!amount || amount < 1000) {
-      setTopupError("Top-up amount must be at least 1,000 MMK.");
+      setTopupError(t("wallet.minTopup"));
       return;
     }
     if (!topupTxnId.trim()) {
-      setTopupError("ငွေလွှဲနံပါတ် (Transaction ID) ထည့်ပါ — သင့် KBZPay / WavePay အက်ပ်က လွှဲပြီးသား ပြေစာမှာ ပါပါတယ်။");
+      setTopupError(t("wallet.txnIdRequired"));
       return;
     }
     setTopupBusy(true);
@@ -199,7 +202,7 @@ function WalletInner() {
       setTopupStep(4);
       await load();
     } catch (err) {
-      setTopupError(err instanceof Error ? err.message : "Top-up failed. Please try again.");
+      setTopupError(err instanceof Error ? err.message : t("wallet.topupFail"));
     } finally {
       setTopupBusy(false);
     }
@@ -209,11 +212,11 @@ function WalletInner() {
     const amount = Number(withdrawAmount);
     setWithdrawError("");
     if (!amount || amount < 1000) {
-      setWithdrawError("Withdrawal amount must be at least 1,000 MMK.");
+      setWithdrawError(t("wallet.minWithdraw"));
       return;
     }
     if (balance != null && amount > balance) {
-      setWithdrawError(`Insufficient balance — you have ${fmtMMK(balance)}.`);
+      setWithdrawError(t("wallet.insufficient", { balance: fmtMMK(balance) }));
       return;
     }
     setWithdrawBusy(true);
@@ -223,12 +226,12 @@ function WalletInner() {
         headers: { "Idempotency-Key": withdrawKeyRef.current },
         body: JSON.stringify({ amount }),
       });
-      setNotice(`Withdrawal of ${fmtMMK(amount)} requested.`);
+      setNotice(t("wallet.withdrawRequested", { amount: fmtMMK(amount) }));
       setWithdrawOpen(false);
       setWithdrawAmount("");
       await load();
     } catch (err) {
-      setWithdrawError(err instanceof Error ? err.message : "Withdrawal failed. Please try again.");
+      setWithdrawError(err instanceof Error ? err.message : t("wallet.withdrawFail"));
     } finally {
       setWithdrawBusy(false);
     }
@@ -236,47 +239,47 @@ function WalletInner() {
 
   return (
     <div className="page-wrap">
-      <h1 className="page-title">ငွေအိတ်</h1>
-      <p className="section-sub">သင့် Innovix E-Wallet — လက်ကျန်ငွေသည် ငွေလွှဲပြောင်းမှု မှတ်တမ်း (ledger) ၏ ပေါင်းလဒ် ဖြစ်သည်။</p>
+      <h1 className="page-title">{t("wallet.title")}</h1>
+      <p className="section-sub">{t("wallet.sub")}</p>
 
       {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-forest-soft">{notice}</p> : null}
       {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
 
       <div className="card mt-5 bg-forest !p-6 text-mint dark:bg-forest">
-        <p className="text-sm text-mint/80">လက်ရှိ လက်ကျန်ငွေ</p>
+        <p className="text-sm text-mint/80">{t("wallet.currentBalance")}</p>
         <p className="mt-1 text-4xl font-medium">{loading ? "…" : balance != null ? fmtMMK(balance) : "—"}</p>
         {heldPrepayments > 0 ? (
           <p className="mt-2 text-sm text-mint/80">
-            <Hourglass aria-hidden className="mr-1 inline h-4 w-4" />ဖွင့်ထားသော ခရီးစဉ် တောင်းဆိုမှုများအတွက် ထိန်းထားသောငွေ: {fmtMMK(heldPrepayments)} — တောင်းဆိုမှု လက်ခံခြင်း / ပယ်ဖျက်ခြင်း ပြုလုပ်သောအခါ ပြန်လည် ရှင်းလင်းပါမည်။
+            <Hourglass aria-hidden className="mr-1 inline h-4 w-4" />{t("wallet.held", { amount: fmtMMK(heldPrepayments) })}
           </p>
         ) : null}
         <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" className="btn-mint" onClick={openTopup}>+ ငွေဖြည့်မယ်</button>
-          <button type="button" className="btn rounded-[12px] border border-mint/60 px-5 py-3 text-sm text-mint hover:bg-white/10" onClick={() => { setWithdrawOpen(true); setWithdrawError(""); }}>ငွေထုတ်မယ်</button>
+          <button type="button" className="btn-mint" onClick={openTopup}>+ {t("wallet.topup")}</button>
+          <button type="button" className="btn rounded-[12px] border border-mint/60 px-5 py-3.5 text-sm text-mint hover:bg-white/10" onClick={() => { setWithdrawOpen(true); setWithdrawError(""); }}>{t("wallet.withdraw")}</button>
         </div>
       </div>
 
       {pendingTopups.length > 0 ? (
         <div className="mt-4 rounded-[20px] bg-mint-soft p-4 text-sm dark:bg-forest-soft">
-          <p className="font-medium"><Hourglass aria-hidden className="mr-1 inline h-4 w-4" />အတည်ပြုချက် စောင့်နေသော ငွေဖြည့်မှု {pendingTopups.length} ခု</p>
-          <p className="mt-1 text-forest/70 dark:text-mint/70">သင့်လွှဲပြောင်းမှုကို စောင့်ဆိုင်းနေသည့် အခြေအနေဖြင့် မှတ်တမ်းတင်ထားသည် — စီမံခန့်ခွဲသူက ကိုယ်တိုင် အတည်ပြုပေးပါမည်။ v1 တွင် ငွေ အလိုအလျောက် မလှုပ်ရှားပါ။</p>
+          <p className="font-medium"><Hourglass aria-hidden className="mr-1 inline h-4 w-4" />{t("wallet.pendingTopups", { n: pendingTopups.length })}</p>
+          <p className="mt-1 text-forest/70 dark:text-mint/70">{t("wallet.pendingTopupsSub")}</p>
         </div>
       ) : null}
 
-      <h2 className="mt-8 text-lg font-medium text-forest dark:text-mint">ငွေလွှဲပြောင်းမှု မှတ်တမ်း</h2>
+      <h2 className="mt-8 text-lg font-medium text-forest dark:text-mint">{t("wallet.history")}</h2>
       <div className="card mt-3">
         {txs.length === 0 ? (
-          <p className="text-sm text-forest/60 dark:text-mint/60">ငွေလွှဲပြောင်းမှု မရှိသေးပါ။</p>
+          <p className="text-sm text-forest/60 dark:text-mint/60">{t("wallet.noTx")}</p>
         ) : (
           <ul className="divide-y divide-forest/5 dark:divide-mint/5">
-            {txs.map((t) => {
-              const amount = t.amount ?? 0;
+            {txs.map((tx) => {
+              const amount = tx.amount ?? 0;
               return (
-                <li key={t.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <li key={tx.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium capitalize">{t.type?.replace(/_/g, " ") ?? "Transaction"}</p>
-                    <p className="truncate text-xs text-forest/60 dark:text-mint/60">{t.description ?? ""} · {fmtTime(t.createdAt ?? t.created_at)}</p>
-                    {t.status === "pending" ? <span className="badge mt-1">အတည်ပြုချက် စောင့်နေသည်</span> : null}
+                    <p className="text-sm font-medium capitalize">{tx.type?.replace(/_/g, " ") ?? t("wallet.txDefault")}</p>
+                    <p className="truncate text-xs text-forest/60 dark:text-mint/60">{tx.description ?? ""} · {fmtTime(tx.createdAt ?? tx.created_at)}</p>
+                    {tx.status === "pending" ? <span className="badge mt-1">{t("wallet.pendingBadge")}</span> : null}
                   </div>
                   <span className={`shrink-0 text-sm font-medium ${amount >= 0 ? "text-forest dark:text-mint" : "text-red-700 dark:text-red-300"}`}>
                     {amount >= 0 ? "+" : "−"}{fmtMMK(Math.abs(amount))}
@@ -289,24 +292,24 @@ function WalletInner() {
       </div>
 
       {topupOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Top up wallet">
-          <div className="card w-full max-w-md rounded-b-none p-6 sm:rounded-b-[20px]">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={t("wallet.topupTitle")}>
+          <div className="card max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg font-medium">ငွေအိတ် ငွေဖြည့်ပါ</h2>
-              <button type="button" onClick={closeTopup} aria-label="Close" className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
+              <h2 className="text-lg font-medium">{t("wallet.topupTitle")}</h2>
+              <button type="button" onClick={closeTopup} aria-label={t("common.close")} className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
             </div>
 
             {topupStep === 1 ? (
               <>
-                <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">အဆင့် ၁ / ၃ — ပမာဏနှင့် ငွေပေးချေမှု နည်းလမ်း ရွေးပါ။</p>
+                <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">{t("wallet.step1")}</p>
                 <label htmlFor="topupAmount" className="label mt-4">Amount (MMK, min 1,000)</label>
                 <input id="topupAmount" className="input" type="number" min={1000} step={500} value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} placeholder="e.g. 10000" />
                 {paySettings === null && !paySettingsError ? (
-                  <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">ငွေပေးချေမှု အကောင့်များ ဖတ်နေသည်…</p>
+                  <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">{t("wallet.loadingAccounts")}</p>
                 ) : null}
                 {paySettingsError ? (
                   <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
-                    {paySettingsError} <button type="button" className="underline" onClick={loadPaySettings}>ပြန်စမ်းပါ</button>
+                    {paySettingsError} <button type="button" className="underline" onClick={loadPaySettings}>{t("wallet.retry")}</button>
                   </p>
                 ) : null}
                 <div className="mt-3 grid grid-cols-2 gap-3">
@@ -337,33 +340,33 @@ function WalletInner() {
                           {paySettings === null
                             ? "Mobile payment"
                             : disabled
-                              ? "မရသေးပါ — စီမံခန့်ခွဲသူက အကောင့် မသတ်မှတ်ရသေးပါ"
+                              ? t("wallet.methodUnavailable")
                               : "Mobile payment"}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <label htmlFor="topupPhone" className="label mt-4">Your {topupMethod} phone number</label>
+                <label htmlFor="topupPhone" className="label mt-4">{t("wallet.yourPhone", { method: topupMethod })}</label>
                 <input id="topupPhone" className="input" type="tel" value={topupPhone} onChange={(e) => setTopupPhone(e.target.value)} placeholder="09xxxxxxxxx" />
                 {topupError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{topupError}</p> : null}
-                <button type="button" className="btn-primary mt-5 w-full" disabled={paySettings === null} onClick={() => {
+                <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" disabled={paySettings === null} onClick={() => {
                   const amount = Number(topupAmount);
-                  if (!amount || amount < 1000) { setTopupError("Top-up amount must be at least 1,000 MMK."); return; }
-                  if (!isMethodAvailable) { setTopupError("ဒီနည်းလမ်းနဲ့ ငွေဖြည့်လို့ မရသေးပါ — စီမံခန့်ခွဲသူက အကောင့် မသတ်မှတ်ရသေးပါ။ အခြား နည်းလမ်း ရွေးပါ။"); return; }
+                  if (!amount || amount < 1000) { setTopupError(t("wallet.minTopup")); return; }
+                  if (!isMethodAvailable) { setTopupError(t("wallet.methodUnavailableFull")); return; }
                   setTopupError("");
                   setTopupStep(2);
-                }}>ဆက်သွားမယ် →</button>
+                }}>{t("wallet.continue")}</button>
               </>
             ) : topupStep === 2 ? (
               <>
-                <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">အဆင့် ၂ / ၃ — ငွေလွှဲပါ။</p>
+                <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">{t("wallet.step2")}</p>
                 <p className="mt-3 text-sm leading-relaxed">
-                  သင့် <strong>{topupMethod}</strong> အက်ပ်ကို ဖွင့်ပြီး အောက်ပါ အကောင့်သို့ <strong>{fmtMMK(Number(topupAmount))}</strong> တိတိကျကျ လွှဲပါ။ လွှဲပြီးရင် ငွေလွှဲနံပါတ် (Transaction ID) ကို မှတ်ထားပါ — နောက် အဆင့်မှာ ထည့်ရပါမယ်။
+                  {t("wallet.step2Body", { method: topupMethod, amount: fmtMMK(Number(topupAmount)) })}
                 </p>
                 {receivingAccount ? (
                   <div className="mt-4 rounded-[16px] bg-mint-soft p-4 dark:bg-forest-soft">
-                    <p className="text-xs text-forest/60 dark:text-mint/60">လက်ခံမည့် အကောင့် — {receivingAccount.provider}</p>
+                    <p className="text-xs text-forest/60 dark:text-mint/60">{t("wallet.receivingAccount", { provider: receivingAccount.provider })}</p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         id="receivingAccountNumber"
@@ -374,32 +377,32 @@ function WalletInner() {
                         onFocus={(e) => e.target.select()}
                       />
                       <button type="button" className="btn-primary shrink-0 !px-4 !py-2.5 text-sm" onClick={copyAccountNumber}>
-                        {copied ? (<><Check aria-hidden className="mr-1 inline h-4 w-4" />ကူးပြီးပါပြီ</>) : "ကူးယူမယ်"}
+                        {copied ? (<><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("wallet.copied")}</>) : t("wallet.copy")}
                       </button>
                     </div>
-                    <p className="mt-2 text-sm">အကောင့်အမည်: <strong>{receivingAccount.accountName}</strong></p>
-                    <p className="mt-1 text-sm">လွှဲရမည့် ပမာဏ: <strong>{fmtMMK(Number(topupAmount))}</strong></p>
+                    <p className="mt-2 text-sm">{t("wallet.accountName")}: <strong>{receivingAccount.accountName}</strong></p>
+                    <p className="mt-1 text-sm">{t("wallet.transferAmount")}: <strong>{fmtMMK(Number(topupAmount))}</strong></p>
                   </div>
                 ) : (
                   <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
-                    ဒီနည်းလမ်းအတွက် လက်ခံမည့် အကောင့် မရှိသေးပါ — နောက်သို့ ပြန်ပြီး အခြား နည်းလမ်း ရွေးပါ။
+                    {t("wallet.noReceivingAccount")}
                   </p>
                 )}
                 {topupError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{topupError}</p> : null}
                 <div className="mt-5 flex gap-3">
-                  <button type="button" className="btn-outline flex-1" onClick={() => setTopupStep(1)}>နောက်သို့</button>
-                  <button type="button" className="btn-primary flex-1" disabled={!receivingAccount} onClick={() => setTopupStep(3)}>လွှဲပြီးပါပြီ →</button>
+                  <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setTopupStep(1)}>{t("wallet.back")}</button>
+                  <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={!receivingAccount} onClick={() => setTopupStep(3)}>{t("wallet.transferred")}</button>
                 </div>
               </>
             ) : topupStep === 3 ? (
               <>
-                <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">အဆင့် ၃ / ၃ — ငွေလွှဲ အထောက်အထား တင်ပြပါ။</p>
+                <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">{t("wallet.step3")}</p>
                 <dl className="mt-4 space-y-1.5 text-sm">
-                  <div className="flex justify-between"><dt>Amount</dt><dd className="font-medium">{fmtMMK(Number(topupAmount))}</dd></div>
-                  <div className="flex justify-between"><dt>Method</dt><dd>{topupMethod}</dd></div>
-                  {receivingAccount ? <div className="flex justify-between"><dt>To account</dt><dd>{receivingAccount.accountNumber} ({receivingAccount.accountName})</dd></div> : null}
+                  <div className="flex justify-between"><dt>{t("wallet.amount")}</dt><dd className="font-medium">{fmtMMK(Number(topupAmount))}</dd></div>
+                  <div className="flex justify-between"><dt>{t("wallet.method")}</dt><dd>{topupMethod}</dd></div>
+                  {receivingAccount ? <div className="flex justify-between"><dt>{t("wallet.toAccount")}</dt><dd>{receivingAccount.accountNumber} ({receivingAccount.accountName})</dd></div> : null}
                 </dl>
-                <label htmlFor="topupTxnId" className="label mt-4">ငွေလွှဲနံပါတ် (Transaction ID) *</label>
+                <label htmlFor="topupTxnId" className="label mt-4">{t("wallet.txnIdLabel")}</label>
                 <input
                   id="topupTxnId"
                   className="input"
@@ -409,8 +412,8 @@ function WalletInner() {
                   onChange={(e) => setTopupTxnId(e.target.value)}
                   placeholder="e.g. KBZ123456789"
                 />
-                <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">သင့် {topupMethod} အက်ပ်က လွှဲပြီးသား ပြေစာမှာ ပါတဲ့ နံပါတ်ပါ — စီမံခန့်ခွဲသူက ဒီနံပါတ်နဲ့ တိုက်ဆိုင် စစ်ဆေးပါမယ်။</p>
-                <label className="label mt-4">ပြေစာ Screenshot (မဖြစ်မနေ မဟုတ်ပါ — 1 MB အောက်)</label>
+                <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">{t("wallet.txnIdHint", { method: topupMethod })}</p>
+                <label className="label mt-4">{t("wallet.proofLabel")}</label>
                 <input
                   ref={proofInputRef}
                   className="hidden"
@@ -429,29 +432,29 @@ function WalletInner() {
                         className="shrink-0 text-xs text-red-700 underline dark:text-red-300"
                         onClick={() => { setTopupProof(""); setTopupProofName(""); if (proofInputRef.current) proofInputRef.current.value = ""; }}
                       >
-                        ဖယ်ရှားမယ်
+                        {t("wallet.removeProof")}
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <button type="button" className="btn-outline mt-2 w-full" onClick={() => proofInputRef.current?.click()}>
-                    <Camera aria-hidden className="mr-1.5 inline h-4 w-4" />Screenshot ရွေးမယ်
+                  <button type="button" className="btn-outline mt-2 w-full py-3.5" onClick={() => proofInputRef.current?.click()}>
+                    <Camera aria-hidden className="mr-1.5 inline h-4 w-4" />{t("wallet.chooseProof")}
                   </button>
                 )}
                 {topupError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{topupError}</p> : null}
                 <div className="mt-5 flex gap-3">
-                  <button type="button" className="btn-outline flex-1" onClick={() => setTopupStep(2)}>နောက်သို့</button>
-                  <button type="button" className="btn-primary flex-1" disabled={topupBusy} onClick={submitTopup}>{topupBusy ? "တင်ပြနေသည်…" : "ငွေဖြည့်မှုကို တင်ပြမယ်"}</button>
+                  <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setTopupStep(2)}>{t("wallet.back")}</button>
+                  <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={topupBusy} onClick={submitTopup}>{topupBusy ? t("wallet.submitting") : t("wallet.submitTopup")}</button>
                 </div>
               </>
             ) : (
               <>
                 <Hourglass aria-hidden className="mt-2 h-10 w-10 text-forest dark:text-mint" />
-                <h3 className="mt-2 text-lg font-medium">ငွေဖြည့်မှု တင်ပြီးပါပြီ — အတည်ပြုချက် စောင့်နေသည်</h3>
+                <h3 className="mt-2 text-lg font-medium">{t("wallet.topupDoneTitle")}</h3>
                 <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                  {fmtMMK(Number(topupAmount))} via {topupMethod} is recorded as PENDING. Your balance updates once an admin confirms the transfer.
+                  {t("wallet.topupDoneBody", { amount: fmtMMK(Number(topupAmount)), method: topupMethod })}
                 </p>
-                <button type="button" className="btn-primary mt-5 w-full" onClick={closeTopup}>ပြီးပါပြီ</button>
+                <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" onClick={closeTopup}>{t("wallet.done")}</button>
               </>
             )}
           </div>
@@ -459,17 +462,17 @@ function WalletInner() {
       ) : null}
 
       {withdrawOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label="Withdraw">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label={t("wallet.withdrawTitle")}>
           <div className="card w-full max-w-sm">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg font-medium">ငွေထုတ်ပါ</h2>
-              <button type="button" onClick={() => setWithdrawOpen(false)} aria-label="Close" className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
+              <h2 className="text-lg font-medium">{t("wallet.withdrawTitle")}</h2>
+              <button type="button" onClick={() => setWithdrawOpen(false)} aria-label={t("common.close")} className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
             </div>
-            <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">Available: {balance != null ? fmtMMK(balance) : "—"}</p>
+            <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">{t("wallet.available")}: {balance != null ? fmtMMK(balance) : "—"}</p>
             <label htmlFor="withdrawAmount" className="label mt-4">Amount (MMK, min 1,000)</label>
             <input id="withdrawAmount" className="input" type="number" min={1000} step={500} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} placeholder="e.g. 5000" />
             {withdrawError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{withdrawError}</p> : null}
-            <button type="button" className="btn-primary mt-5 w-full" disabled={withdrawBusy} onClick={submitWithdraw}>{withdrawBusy ? "ဆောင်ရွက်နေသည်…" : "ငွေထုတ်မယ်"}</button>
+            <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" disabled={withdrawBusy} onClick={submitWithdraw}>{withdrawBusy ? t("wallet.withdrawing") : t("wallet.withdrawBtn")}</button>
           </div>
         </div>
       ) : null}

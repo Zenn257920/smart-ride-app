@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn, signOut, useSession } from "@/lib/auth-client";
 import { apiFetch } from "@/lib/api";
-import { ADMIN_LOGIN_GENERIC_ERROR } from "@/lib/admin-account";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * /admin/login — the admin-only sign-in page (2026-11-23).
@@ -23,6 +23,7 @@ import { ADMIN_LOGIN_GENERIC_ERROR } from "@/lib/admin-account";
 export default function AdminLoginPage() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -58,20 +59,20 @@ export default function AdminLoginPage() {
     setLoading(true);
     try {
       const res = await signIn.email({ email: email.trim(), password });
-      if (res?.error) throw new Error(ADMIN_LOGIN_GENERIC_ERROR);
+      if (res?.error) throw new Error(t("admin.genericError"));
       const me = await apiFetch<{ isAdmin?: boolean }>("/api/admin/me");
       if (!me.isAdmin) {
         // Signed in fine, but not an admin: sign straight back out so
         // no non-admin session lingers from this page.
         await signOut();
-        throw new Error(ADMIN_LOGIN_GENERIC_ERROR);
+        throw new Error(t("admin.genericError"));
       }
       router.push("/admin");
       router.refresh();
     } catch {
       // One generic message for every failure — see the comment at the
       // top of this file. The real reason is never shown.
-      setError(ADMIN_LOGIN_GENERIC_ERROR);
+      setError(t("admin.genericError"));
     } finally {
       setLoading(false);
     }
@@ -80,7 +81,7 @@ export default function AdminLoginPage() {
   if (checking) {
     return (
       <div className="page-wrap max-w-md">
-        <p className="text-sm text-forest/60 dark:text-mint/60">စစ်ဆေးနေသည်…</p>
+        <p className="text-sm text-forest/60 dark:text-mint/60">{t("admin.checking")}</p>
       </div>
     );
   }
@@ -88,11 +89,11 @@ export default function AdminLoginPage() {
   return (
     <div className="page-wrap max-w-md">
       <div className="card">
-        <h1 className="page-title">စီမံခန့်ခွဲသူ အကောင့်ဝင်ပါ</h1>
-        <p className="section-sub">စီမံခန့်ခွဲသူ အကောင့်ဖြင့်သာ ဝင်ရောက်နိုင်ပါသည်။</p>
+        <h1 className="page-title">{t("admin.loginTitle")}</h1>
+        <p className="section-sub">{t("admin.loginSub")}</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="admin-email" className="label">အီးမေးလ်</label>
+            <label htmlFor="admin-email" className="label">{t("auth.email")}</label>
             <input
               id="admin-email"
               className="input"
@@ -105,14 +106,14 @@ export default function AdminLoginPage() {
             />
           </div>
           <div>
-            <label htmlFor="admin-password" className="label">စကားဝှက်</label>
+            <label htmlFor="admin-password" className="label">{t("auth.password")}</label>
             <input
               id="admin-password"
               className="input"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="စီမံခန့်ခွဲသူ စကားဝှက်"
+              placeholder={t("admin.passwordPh")}
               required
             />
           </div>
@@ -121,14 +122,14 @@ export default function AdminLoginPage() {
               {error}
             </p>
           ) : null}
-          <button type="submit" disabled={loading} className="btn-primary w-full">
-            {loading ? "ဝင်ရောက်နေသည်…" : "စီမံခန့်ခွဲသူ အကောင့်ဝင်မယ်"}
+          <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 text-base">
+            {loading ? t("auth.loggingIn") : t("admin.loginBtn")}
           </button>
         </form>
         <p className="mt-4 text-center text-sm text-forest/70 dark:text-mint/70">
-          သာမန် အကောင့်နဲ့ ဝင်မလား?{" "}
+          {t("admin.normalLogin")}{" "}
           <Link href="/login" className="font-medium text-forest underline dark:text-mint">
-            အကောင့်ဝင်ပါ
+            {t("auth.loginTitle")}
           </Link>
         </p>
       </div>

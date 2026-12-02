@@ -5,40 +5,46 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Car, Home, IdCard, Search, Ticket, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
+import { useLanguage } from "@/lib/i18n";
 
 /**
  * One account = one role, so the bottom tab bar is role-based too.
  * A passenger never sees Offer (they get Request instead); a driver
  * never sees Request (they accept pending requests in their Driver
  * dashboard). Logged-out visitors see the current 5 items.
+ *
+ * The tab bar is THE navigation on every screen size now (the desktop
+ * text links in the header are gone): a full-width bar on phones and
+ * a floating pill on desktop.
  */
-const PUBLIC_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/dashboard", label: "Dashboard", icon: Home },
-  { href: "/find-ride", label: "Find", icon: Search },
-  { href: "/offer-ride", label: "Offer", icon: Car },
-  { href: "/my-rides", label: "Rides", icon: Ticket },
-  { href: "/wallet", label: "Wallet", icon: Wallet },
+const PUBLIC_ITEMS: { href: string; labelKey: string; icon: LucideIcon }[] = [
+  { href: "/dashboard", labelKey: "bottom.home", icon: Home },
+  { href: "/find-ride", labelKey: "bottom.find", icon: Search },
+  { href: "/offer-ride", labelKey: "bottom.offer", icon: Car },
+  { href: "/my-rides", labelKey: "bottom.rides", icon: Ticket },
+  { href: "/wallet", labelKey: "bottom.wallet", icon: Wallet },
 ];
 
-const PASSENGER_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/dashboard", label: "Dashboard", icon: Home },
-  { href: "/find-ride", label: "Find", icon: Search },
-  { href: "/ride-requests", label: "Request", icon: Users },
-  { href: "/my-rides", label: "Rides", icon: Ticket },
-  { href: "/wallet", label: "Wallet", icon: Wallet },
+const PASSENGER_ITEMS: { href: string; labelKey: string; icon: LucideIcon }[] = [
+  { href: "/dashboard", labelKey: "bottom.home", icon: Home },
+  { href: "/find-ride", labelKey: "bottom.find", icon: Search },
+  { href: "/ride-requests", labelKey: "bottom.request", icon: Users },
+  { href: "/my-rides", labelKey: "bottom.rides", icon: Ticket },
+  { href: "/wallet", labelKey: "bottom.wallet", icon: Wallet },
 ];
 
-const DRIVER_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/dashboard", label: "Dashboard", icon: Home },
-  { href: "/offer-ride", label: "Offer", icon: Car },
-  { href: "/driver/dashboard", label: "Driver", icon: IdCard },
-  { href: "/my-rides", label: "Rides", icon: Ticket },
-  { href: "/wallet", label: "Wallet", icon: Wallet },
+const DRIVER_ITEMS: { href: string; labelKey: string; icon: LucideIcon }[] = [
+  { href: "/dashboard", labelKey: "bottom.home", icon: Home },
+  { href: "/offer-ride", labelKey: "bottom.offer", icon: Car },
+  { href: "/driver/dashboard", labelKey: "bottom.driver", icon: IdCard },
+  { href: "/my-rides", labelKey: "bottom.rides", icon: Ticket },
+  { href: "/wallet", labelKey: "bottom.wallet", icon: Wallet },
 ];
 
 export default function BottomNav() {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const { t } = useLanguage();
   const user = session?.user as { user_type?: string } | undefined;
   // Admin accounts get no rider/driver tab bar — the admin panel is
   // their whole interface. Same /api/admin/me check as Nav.
@@ -78,7 +84,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Bottom"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-forest/10 bg-white pb-[env(safe-area-inset-bottom)] dark:border-mint/10 dark:bg-[#122b19] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-forest/10 bg-white pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-4 md:left-1/2 md:w-[min(480px,calc(100vw-2rem))] md:-translate-x-1/2 md:rounded-full md:border md:pb-0 md:shadow-[0_8px_32px_rgba(30,73,39,0.25)] dark:border-mint/10 dark:bg-[#122b19]"
     >
       <div className="grid grid-cols-5">
         {items.map((it) => {
@@ -94,7 +100,7 @@ export default function BottomNav() {
               aria-current={active ? "page" : undefined}
             >
               <Icon aria-hidden className="h-5 w-5" />
-              {it.label}
+              {t(it.labelKey)}
             </Link>
           );
         })}
