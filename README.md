@@ -1,72 +1,90 @@
-# Smart Ride — Innovix SharedRide Myanmar (production rebuild)
+# Smart Ride — Shared Rides for Myanmar
 
-Next.js 15 (App Router) + React 19 + TypeScript strict + Tailwind v4 rebuild of
-the Vite HTML/CSS/JS carpool prototype (`Zenn257920/smart-ride-app`).
-Real server DB (Neon Postgres + Drizzle), Better Auth, Leaflet/OSM maps,
-segment-based fair-split pricing ported 1:1 from the old `RouteMatcher`.
+A carpooling web app that matches passengers travelling in the same
+direction into one shared ride, splits the fare fairly by route share, and
+holds payment in escrow until a driver accepts.
 
-## Stack
+**Live:** [smart-ride-app-eight.vercel.app](https://smart-ride-app-eight.vercel.app)
 
-- Next.js 15, React 19, TypeScript strict, Tailwind CSS v4
-- Better Auth (email + password; phone login resolves to email server-side)
-- Drizzle ORM + `@neondatabase/serverless` (Neon Postgres 17, Singapore)
-- Leaflet + OpenStreetMap + Nominatim + OSRM (free, no keys)
-- Vitest (ported pricing tests), Zod-validated API routes, PWA manifest
+## How It Works
 
-## Run locally
+1. A **passenger** requests a ride from A to B. The app prices the whole
+   trip once — base fare plus a per-kilometre rate — and the passenger
+   prepays their share into escrow.
+2. Other passengers whose routes overlap can **join** the same trip. The
+   fare is re-split by each rider's share of the route, and anyone whose
+   share drops is refunded the difference automatically.
+3. A **driver** accepts the trip and is credited the fare, minus a 5% app
+   fee that goes to the admin wallet.
+4. If no driver accepts before departure, every rider is refunded in full.
+
+## Features
+
+- **Separate passenger and driver accounts** — one account, one role,
+  chosen at sign-up; each role sees only its own flows
+- **Route-matched ride sharing** with map-based pickup and drop-off points
+- **Fair fare splitting** — the whole-trip price is divided by route share,
+  never charged twice for the same road
+- **Escrow wallet** with automatic refunds on cancellation, repricing, and
+  no-driver expiry, plus a full transaction ledger
+- **5% app fee** credited to the admin wallet when a driver is paid, and
+  debited back on refunds
+- **Push notifications** for ride events, delivered to the phone
+- **Installable PWA** with offline-friendly static caching
+- **English and Myanmar** language toggle
+- Admin panel for app-fee reporting and oversight
+
+## Tech Stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Next.js 15 (App Router) + React 19 + TypeScript |
+| Database | Neon Postgres + Drizzle ORM |
+| Authentication | Better Auth (email + password) |
+| Maps | Leaflet with OpenStreetMap data |
+| Validation | Zod on API routes |
+| Notifications | Firebase Cloud Messaging |
+| Tests | Vitest (pricing and fare-split logic) |
+| Hosting | Vercel |
+
+## Getting Started
 
 ```bash
 npm install
-# create .env.local with DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL
-npm run db:seed                    # demo users / drivers / rides / bookings
-npm run dev
+# create .env.local with the variables below
+npm run db:push     # create the tables
+npm run db:seed     # seed demo users, drivers, rides, and bookings
+npm run dev         # http://localhost:3000
 ```
 
-NOTE: `drizzle-kit push` fails silently in this VM; apply migrations with
-`npx tsx scripts/apply-migration.ts drizzle/<file>.sql` after
-`npx drizzle-kit generate`.
+### Environment variables
+
+| Name | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Neon Postgres connection string |
+| `BETTER_AUTH_SECRET` | Session signing secret |
+| `BETTER_AUTH_URL` | Canonical app URL |
+| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Password-reset email (Gmail SMTP) |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Push notifications (service account) |
+
+Never commit real values — `.env.local` is gitignored.
 
 ## Scripts
 
-- `npm run dev` / `npm run build` / `npm start`
-- `npm test` — vitest, ported pricing tests (9 tests)
-- `npm run db:seed` — `scripts/seed.ts` (idempotent)
-- `node scripts/smoke-test.mjs [baseUrl]` — live smoke test against a running
-  server (login via demo accounts, offer → search → book →
-  fair-split refund → cancel/refund → rating → ride-request flow → wallet)
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Production build |
+| `npm run test` | Run the Vitest suite |
+| `npm run lint` | Lint the codebase |
+| `npm run db:push` | Push the Drizzle schema to the database |
+| `npm run db:seed` | Seed demo data |
 
-## Environment (Vercel: Production + Preview + Development)
+## Money Rules
 
-- `DATABASE_URL` — pooled Neon connection URI (never commit it)
-- `BETTER_AUTH_SECRET` — random secret
-- `BETTER_AUTH_URL` — the deployed site URL (e.g. https://smart-ride.vercel.app)
-
-## Demo accounts (password `demo1234` for all)
-
-| Email | Role | Opening balance |
-| --- | --- | --- |
-| passenger@demo.com | passenger | 50,000 MMK |
-| driver@demo.com | driver — ဦးလှမောင်, Toyota Probox YGN 3Q/1122 | 150,000 MMK |
-| kyawswa@smartride.mm | driver — Honda Shuttle YGN 2P/5566 | 80,000 MMK |
-| ayeaye@smartride.mm | driver — Suzuki Ertiga YGN 5R/9988 | 120,000 MMK |
-| zawzaw@smartride.com | passenger | 35,000 MMK |
-| maysin@smartride.mm | passenger | 42,000 MMK |
-| thantzin@smartride.mm | passenger | 60,000 MMK |
-
-Demo balances drift as smoke tests spend them; re-seed only works on a fresh
-database (seed skips existing users).
-
-## Notes / known limitations
-
-- Wallet balance is always the ledger sum (`wallet_transactions`, completed
-  only). Top-ups are PENDING records (manual transfer; no payment gateway,
-  no admin confirm UI yet) and do not change the balance until confirmed.
-- Accepted ride-requests do not settle money yet: prepayments stay held and
-  the driver is not credited at accept time. A settlement step (on ride
-  completion) is still open — there is no "complete ride" flow in v1.
-- The neon-http driver has no multi-statement transactions; money flows are
-  ordered sequential writes.
-- `drizzle-kit push` / `migrate` fail silently in this VM; use
-  `drizzle-kit generate` + `scripts/apply-migration.ts <file>`.
-- No Gemini anywhere: the old hardcoded key (exposed in the public repo) was
-  never reused. Local matching is the source of truth.
+- Joining or creating a ride **prepays into escrow** immediately.
+- The driver is credited **only when they accept** the trip.
+- When a new rider joins and the split changes, members whose share drops
+  are refunded; nobody is charged extra when a share rises.
+- No driver by departure time means a **full refund** to every rider.
+- Cash rides are settled in cash and carry no app fee.
