@@ -62,11 +62,11 @@ export default function NotificationsBell() {
           if (!open) load();
         }}
         aria-label={unread ? t("bell.unread", { n: unread }) : t("bell.title")}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full text-mint hover:bg-white/10"
+        className="sr-bell"
       >
         <Bell aria-hidden className="h-5 w-5" />
         {unread > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-mint px-1 text-[11px] font-medium text-forest">
+          <span className="sr-unread">
             {unread > 9 ? "9+" : unread}
           </span>
         ) : null}

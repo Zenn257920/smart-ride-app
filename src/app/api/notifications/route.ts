@@ -3,7 +3,7 @@
  * unreadCount.
  */
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
 import { getSessionUser, jsonError } from "@/lib/api-helpers";

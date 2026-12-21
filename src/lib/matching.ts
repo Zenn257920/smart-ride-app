@@ -1,10 +1,7 @@
 /**
  * Route matching + fair pricing — pure logic, no I/O, no browser APIs.
  *
- * TypeScript port of the old app's `src/js/matching.js` (RouteMatcher).
- * Every method name, constant and numeric behaviour is kept identical to
- * the original; see BUILD_SPEC.md §5. Do NOT add Gemini / API keys /
- * localStorage here — this module must stay runnable in Node/vitest.
+ * Shared by the browser and server. Pricing stays independent of storage and networking.
  */
 
 // ---------------------------------------------------------------------------

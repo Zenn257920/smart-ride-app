@@ -1,12 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import RideCard from "@/components/RideCard";
 import BookingModal from "@/components/BookingModal";
 import RequestReceipt from "@/components/RequestReceipt";
-import LocationField from "@/components/LocationField";
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Clock3,
+  History,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  UserRound,
+} from "lucide-react";
+import { useSession } from "@/lib/auth-client";
+import { readTripDraft, saveTripDraft, validPlace } from "@/lib/trip-draft";
+import PlacePicker, { placeNamed } from "./PlacePicker";
+import { Sheet, TripBanner, YangonCover } from "./TripLayout";
 import PricePreview from "@/components/PricePreview";
 import { buildRequestReceipt, type RequestReceiptData } from "@/lib/receipt";
 import { useLanguage } from "@/lib/i18n";
@@ -23,43 +39,51 @@ import {
   rideRoute,
   rideStartLat,
   rideStartLng,
-  YANGON,
+  rideSeatsAvailable,
+  rideTotal,
+  type RouteResult,
   type GeocodeHit,
-  type LatLng,
   type RideLike,
   type RideRequestLike,
 } from "@/lib/api";
 
-const RideMap = dynamic(() => import("@/components/RideMap"), { ssr: false, loading: () => <div className="flex h-80 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">…</div> });
+const RideMap = dynamic(() => import("@/components/RideMap"), {
+  ssr: false,
+  loading: () => <div className="flex h-80 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">…</div>,
+});
 
-/**
- * The booking screen — the home of the app for passengers. Map-first,
- * like a taxi app: the map is on top, the search card overlaps it,
- * results read as trip tickets below. Used by both `/` (logged-in
- * passengers) and `/find-ride`; the route wrappers own the auth and
- * role guards.
- */
-export default function BookRide() {
+type Popup = "start" | "end" | "time" | "seats" | "max";
+const popular = [
+  ["Myanmar Plaza", "Bahan"],
+  ["Junction City", "Pabedan"],
+  ["Yangon Central Railway Station", "Mingala Taungnyunt"],
+];
+
+export default function BookRide({ guest = false, pending = false }: { guest?: boolean; pending?: boolean }) {
   const router = useRouter();
-  const { t } = useLanguage();
-  const [startLabel, setStartLabel] = useState("");
-  const [endLabel, setEndLabel] = useState("");
-  const [start, setStart] = useState<LatLng | null>(null);
-  const [end, setEnd] = useState<LatLng | null>(null);
-  const [departureTime, setDepartureTime] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
-  const [picking, setPicking] = useState<"start" | "end">("start");
+  const { t, lang } = useLanguage();
+  const { data: session } = useSession();
+  const historyKey = "sr-places-" + session?.user.id;
+  const [start, setStart] = useState(() => placeNamed("Hledan"));
+  const [end, setEnd] = useState(() => placeNamed("Sule Pagoda"));
+  const [departureTime, setDepartureTime] = useState("");
+  const [schedule, setSchedule] = useState("");
+  const [seats, setSeats] = useState(1);
+  const [picking, setPicking] = useState<"start" | "end" | null>(null);
   const [locating, setLocating] = useState(false);
+  const [popup, setPopup] = useState<Popup | null>(null);
+  const [exploring, setExploring] = useState(false);
+  const [recent, setRecent] = useState<GeocodeHit[]>([]);
+  const [route, setRoute] = useState<RouteResult | null>(null);
+  const [joinTarget, setJoinTarget] = useState<RideRequestLike | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const startLabel = start.label;
+  const endLabel = end.label;
   const [results, setResults] = useState<RideLike[]>([]);
-  // D8c: max-price filter — client-side, applied to the search results
-  // (the server already priced every match, so no new query is needed).
   const [maxPrice, setMaxPrice] = useState("");
-  const maxPriceNum = maxPrice.trim() === "" ? null : Number(maxPrice);
-  const visibleResults = maxPriceNum != null && Number.isFinite(maxPriceNum)
-    ? results.filter((r) => {
-        const total = r.totalPrice ?? r.total_price ?? r.discountedPrice ?? r.discounted_price ?? r.price;
-        return total == null || total <= maxPriceNum;
-      })
-    : results;
+  const visibleResults = results.filter(
+    (ride) => (rideSeatsAvailable(ride) ?? 1) >= seats && (!maxPrice || (rideTotal(ride) ?? 0) * seats <= Number(maxPrice)),
+  );
   const [selected, setSelected] = useState<RideLike | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<Array<[number, number]> | undefined>(undefined);
   const [bookingRide, setBookingRide] = useState<RideLike | null>(null);
@@ -78,106 +102,150 @@ export default function BookRide() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    apiFetch<{ balance?: number }>("/api/wallet/balance")
-      .then((b) => setBalance(typeof b.balance === "number" ? b.balance : (b as { data?: { balance?: number } }).data?.balance ?? null))
-      .catch(() => undefined);
-  }, []);
-
-  const onPick = useCallback((lat: number, lng: number) => {
-    const label = t("find.pickedOnMap");
-    if (picking === "start") {
-      setStart({ lat, lng });
-      setStartLabel(label);
-    } else {
-      setEnd({ lat, lng });
-      setEndLabel(label);
+    if (guest) return;
+    let current = true;
+    const draft = readTripDraft("login");
+    if (draft) {
+      setStart(draft.start);
+      setEnd(draft.end);
+      setDepartureTime(draft.departure);
+      setSeats(draft.seats);
     }
-  }, [picking, t]);
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(historyKey) || "[]");
+      setRecent(Array.isArray(stored) ? stored.filter(validPlace) : []);
+      sessionStorage.removeItem("sr-login");
+    } catch {
+      /* Private browsing may disable storage. */
+    }
+    apiFetch<{ balance?: number; data?: { balance?: number } }>("/api/wallet/balance")
+      .then((b) => {
+        if (current) setBalance(b.balance ?? b.data?.balance ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [guest, historyKey]);
 
-  async function useMyLocation() {
+  useEffect(() => {
+    setRoute(null);
+    if (guest) return;
+    let current = true;
+    fetchRoute(start, end).then((r) => {
+      if (current) setRoute(r);
+    });
+    return () => {
+      current = false;
+    };
+  }, [guest, start, end]);
+
+  useEffect(() => {
+    let current = true;
+    setSelectedRoute(undefined);
+    if (!selected) return;
+    const coordinates = rideRoute(selected);
+    const a = rideStartLat(selected),
+      b = rideStartLng(selected);
+    const c = rideEndLat(selected),
+      d = rideEndLng(selected);
+    if (coordinates && coordinates.length > 1) setSelectedRoute(coordinates);
+    else if (a != null && b != null && c != null && d != null) {
+      fetchRoute({ lat: a, lng: b }, { lat: c, lng: d }).then((r) => {
+        if (current) setSelectedRoute(r?.coordinates);
+      });
+    }
+    return () => {
+      current = false;
+    };
+  }, [selected]);
+
+  const markers = useMemo(
+    () => [
+      { ...start, color: "green" as const },
+      { ...end, color: "dark" as const },
+      ...(selected && rideStartLat(selected) != null && rideStartLng(selected) != null
+        ? [{ lat: rideStartLat(selected)!, lng: rideStartLng(selected)!, label: t("find.from"), color: "mint" as const }]
+        : []),
+    ],
+    [start, end, selected, t],
+  );
+
+  function pick(key: "start" | "end", place: GeocodeHit) {
+    setPopup(null);
+    setPicking(null);
+    setError("");
+    setExploring(true);
+    if (key === "start") setStart(place);
+    else setEnd(place);
+  }
+
+  function locate() {
+    setPopup(null);
     if (!navigator.geolocation) {
       setError(t("find.noGeo"));
       return;
     }
     setLocating(true);
-    setError("");
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setStart({ lat, lng });
-        try {
-          const hits = await geocode(`${lat},${lng}`);
-          setStartLabel(hits[0]?.label ?? t("find.myLocation"));
-        } catch {
-          setStartLabel(t("find.myLocation"));
+        const lat = pos.coords.latitude,
+          lng = pos.coords.longitude;
+        let label = t("find.myLocation");
+        if (!guest) {
+          try {
+            label = (await geocode(lat + "," + lng))[0]?.label || label;
+          } catch {
+            /* Keep the coordinates. */
+          }
         }
+        pick("start", { lat, lng, label });
         setLocating(false);
       },
       () => {
         setError(t("find.geoFail"));
         setLocating(false);
       },
+      { timeout: 12000 },
     );
   }
 
-  async function search(e?: React.FormEvent) {
-    e?.preventDefault();
-    setError("");
+  function continueTo(key: "login" | "request") {
+    saveTripDraft(key, { start, end, departure: departureTime, seats });
+    router.push(key === "login" ? "/login" : "/ride-requests");
+  }
+
+  async function search() {
+    if (start.lat === end.lat && start.lng === end.lng) return setError(t("plan.same"));
+    if (departureTime && new Date(departureTime).getTime() <= Date.now()) return setError(t("offer.future"));
+    if (guest) return continueTo("login");
     setLoading(true);
-    let s = start;
-    let en = end;
-    // If the user typed a place name but never tapped a suggestion, resolve
-    // the text to coordinates instead of failing outright.
-    if (!s && startLabel.trim()) {
-      try {
-        const hits = await geocode(startLabel.trim());
-        if (hits[0]) {
-          s = { lat: hits[0].lat, lng: hits[0].lng };
-          setStart(s);
-          setStartLabel(hits[0].label);
-        }
-      } catch {
-        // No match — handled by the check below.
-      }
-    }
-    if (!en && endLabel.trim()) {
-      try {
-        const hits = await geocode(endLabel.trim());
-        if (hits[0]) {
-          en = { lat: hits[0].lat, lng: hits[0].lng };
-          setEnd(en);
-          setEndLabel(hits[0].label);
-        }
-      } catch {
-        // No match — handled by the check below.
-      }
-    }
-    if (!s || !en) {
-      const missing = [
-        ...(!s ? [`${t("find.from")}${startLabel.trim() ? ` ("${startLabel.trim()}")` : ""}`] : []),
-        ...(!en ? [`${t("find.to")}${endLabel.trim() ? ` ("${endLabel.trim()}")` : ""}`] : []),
-      ];
-      setError(t("find.missing", { missing: missing.join(" / ") }));
-      setLoading(false);
-      return;
+    setError("");
+    setPicking(null);
+    setSelected(null);
+    setMaxPrice("");
+    panel.current?.scrollTo(0, 0);
+    const updated = [end, ...recent.filter((p) => p.lat !== end.lat || p.lng !== end.lng)].slice(0, 8);
+    setRecent(updated);
+    try {
+      sessionStorage.setItem(historyKey, JSON.stringify(updated));
+    } catch {
+      /* Optional history. */
     }
     setSearched(true);
     try {
       const q = new URLSearchParams({
-        startLat: String(s.lat),
-        startLng: String(s.lng),
-        endLat: String(en.lat),
-        endLng: String(en.lng),
-        departureTime: new Date(departureTime).toISOString(),
+        startLat: String(start.lat),
+        startLng: String(start.lng),
+        endLat: String(end.lat),
+        endLng: String(end.lng),
+        departureTime: departureTime ? new Date(departureTime).toISOString() : new Date().toISOString(),
       });
       const data = await apiFetch<unknown>(`/api/rides/search?${q.toString()}`);
       const o = data as { requestMatches?: unknown };
       // requestMatches is a top-level array on the search response
       // (asArray would pick `matches` first, so read it directly).
-      setRequestMatches(
-        Array.isArray(o.requestMatches) ? (o.requestMatches as RideRequestLike[]) : [],
-      );
+      setRequestMatches(Array.isArray(o.requestMatches) ? (o.requestMatches as RideRequestLike[]) : []);
       // Search returns { matches: [{ ride, driverName, carModel, carPlate,
       // seatsAvailable, departureTime, matchScore, fareShare,
       // appCommissionPerPassenger, discountedPrice, savings, ... }] } —
@@ -244,11 +312,9 @@ export default function BookRide() {
       } catch {
         /* balance optional — receipt falls back to the paid amount only */
       }
-      const built =
-        balanceAfter != null
-          ? buildRequestReceipt("join", data, balanceAfter)
-          : null;
+      const built = balanceAfter != null ? buildRequestReceipt("join", data, balanceAfter) : null;
       if (built) setReceipt(built);
+      else router.push("/ride-requests");
       setRequestMatches((prev) => prev.filter((r) => r.id !== req.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("find.joinFail"));
@@ -257,155 +323,317 @@ export default function BookRide() {
     }
   }
 
-  async function selectRide(ride: RideLike) {
-    setSelected(ride);
-    const existing = rideRoute(ride);
-    if (existing && existing.length > 1) {
-      setSelectedRoute(existing);
-      return;
-    }
-    const sLat = rideStartLat(ride);
-    const sLng = rideStartLng(ride);
-    const eLat = rideEndLat(ride);
-    const eLng = rideEndLng(ride);
-    if (sLat != null && sLng != null && eLat != null && eLng != null) {
-      const r = await fetchRoute({ lat: sLat, lng: sLng }, { lat: eLat, lng: eLng });
-      setSelectedRoute(r?.coordinates ?? [[sLat, sLng], [eLat, eLng]]);
-    } else {
-      setSelectedRoute(undefined);
-    }
+  function editRoute() {
+    setSearched(false);
+    setError("");
+    setSelected(null);
+    panel.current?.scrollTo(0, 0);
   }
 
-  const markers = [
-    ...(start ? [{ lat: start.lat, lng: start.lng, label: `Start: ${startLabel}`, color: "green" as const }] : []),
-    ...(end ? [{ lat: end.lat, lng: end.lng, label: `End: ${endLabel}`, color: "dark" as const }] : []),
-    ...(selected && rideStartLat(selected) != null ? [{ lat: rideStartLat(selected)!, lng: rideStartLng(selected)!, label: "Ride start", color: "mint" as const }] : []),
-  ];
-
+  const close = () => setPopup(null);
+  const welcome = guest && !exploring;
+  const destinations = recent.length ? recent : popular.map(([name]) => placeNamed(name, lang));
   return (
-    <div className="page-wrap">
-      <h1 className="page-title">{t("find.title")}</h1>
-      <p className="section-sub">{t("find.sub")}</p>
-
-      {/* Map first — the map is the screen, the search card sits on it */}
-      <div className="mt-5 overflow-hidden rounded-[20px]">
-        <RideMap center={start ?? YANGON} markers={markers} routeCoordinates={selectedRoute} onPick={onPick} height={340} />
-      </div>
-
-      <form onSubmit={search} className="card relative z-10 -mt-12 grid grid-cols-1 gap-4 shadow-[0_8px_32px_rgba(30,73,39,0.20)] md:grid-cols-2">
-        <LocationField
-          id="startLocation"
-          label={t("find.from")}
-          value={startLabel}
-          onChange={(v) => { setStartLabel(v); setStart(null); }}
-          onSelect={(h: GeocodeHit) => { setStartLabel(h.label); setStart({ lat: h.lat, lng: h.lng }); }}
-          onUseMyLocation={useMyLocation}
-          locating={locating}
+    <div className="sr-workspace">
+      {welcome ? (
+        <YangonCover onExplore={() => setExploring(true)} />
+      ) : (
+        <RideMap
+          planner
+          center={start}
+          markers={markers}
+          routeCoordinates={selectedRoute ?? route?.coordinates}
+          routeLabel={!selectedRoute && route ? route.durationMin + " min · " + route.distanceKm.toFixed(1) + " km" : undefined}
+          onPick={picking ? (lat, lng) => pick(picking, { lat, lng, label: t("find.pickedOnMap") }) : undefined}
         />
-        <LocationField
-          id="endLocation"
-          label={t("find.to")}
-          value={endLabel}
-          onChange={(v) => { setEndLabel(v); setEnd(null); }}
-          onSelect={(h: GeocodeHit) => { setEndLabel(h.label); setEnd({ lat: h.lat, lng: h.lng }); }}
-        />
-        <p className="text-xs leading-relaxed text-forest/60 dark:text-mint/60 md:col-span-2">
-          {t("find.hint")}
-        </p>
-        <div>
-          <label htmlFor="departureTime" className="label">{t("find.departure")}</label>
-          <input id="departureTime" className="input" type="datetime-local" value={departureTime} onChange={(e) => setDepartureTime(e.target.value)} required />
-        </div>
-        <div>
-          <label htmlFor="maxPrice" className="label">{t("find.maxPrice")}</label>
-          <input id="maxPrice" className="input" type="number" min={0} step={500} value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} placeholder="e.g. 10000" />
-        </div>
-        <div className="flex items-end gap-2 md:col-span-2">
-          <div className="flex rounded-[12px] border border-forest/20 p-1 dark:border-mint/25">
-            {(["start", "end"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setPicking(k)}
-                aria-pressed={picking === k}
-                className={`rounded-[8px] px-3 py-2 text-sm ${picking === k ? "bg-forest text-mint dark:bg-mint dark:text-forest" : "text-forest/70 dark:text-mint/70"}`}
-              >
-                {k === "start" ? t("find.pickStart") : t("find.pickEnd")}
+      )}
+      {picking && (
+        <button type="button" className="sr-picking" onClick={() => setPicking(null)}>
+          {t(picking === "start" ? "find.pickStart" : "find.pickEnd")} · {t("common.cancel")}
+        </button>
+      )}
+      <section className="sr-panel" ref={panel} aria-label={t("find.title")}>
+        {!searched ? (
+          <>
+            <TripBanner title={t("find.title")} />
+            <div className="sr-body sr-planner">
+              <div className="sr-fields">
+                <button disabled={locating} onClick={() => setPopup("start")}>
+                  <i />
+                  <span>
+                    <small>{t("find.from")}</small>
+                    {locating ? "…" : startLabel}
+                  </span>
+                </button>
+                <button onClick={() => setPopup("end")}>
+                  <i />
+                  <span>
+                    <small>{t("find.to")}</small>
+                    {endLabel}
+                  </span>
+                </button>
+                <button
+                  disabled={locating}
+                  className="sr-swap"
+                  aria-label={t("plan.swap")}
+                  onClick={() => {
+                    setStart(end);
+                    setEnd(start);
+                    setExploring(true);
+                    setError("");
+                  }}
+                >
+                  <ArrowUpDown size={20} />
+                </button>
+              </div>
+              <div className="sr-options">
+                <button
+                  onClick={() => {
+                    setSchedule(departureTime || localInputValue(new Date(Date.now() + 3600000)));
+                    setPopup("time");
+                  }}
+                >
+                  <Clock3 size={19} />
+                  <span>{departureTime ? fmtTime(departureTime) : t("plan.now")}</span>
+                  <ChevronDown size={16} />
+                </button>
+                <button onClick={() => setPopup("seats")}>
+                  <UserRound size={19} />
+                  {t(seats === 1 ? "plan.seat" : "plan.seats", { n: seats })}
+                  <ChevronDown size={16} />
+                </button>
+              </div>
+              <button type="button" className="btn-primary sr-search" disabled={loading || locating || pending} onClick={search}>
+                <Search size={20} />
+                {t("find.searchBtn")}
               </button>
-            ))}
-          </div>
-          <button type="submit" disabled={loading} className="btn-primary flex-1 py-3.5 text-base">{loading ? t("find.searching") : t("find.searchBtn")}</button>
-        </div>
-      </form>
-
-      {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
-
-      <div className="mt-5">
-        <PricePreview start={start} end={end} />
-      </div>
-
-      <div className="mt-8">
-        <h2 className="mb-3 text-lg font-medium text-forest dark:text-mint">
-          {searched
-            ? (visibleResults.length !== results.length
-                ? t("find.resultsFiltered", { n: visibleResults.length, total: results.length })
-                : t("find.resultsCount", { n: visibleResults.length }))
-            : t("find.resultsHint")}
-        </h2>
-        {loading ? (
-          <p className="text-sm text-forest/60 dark:text-mint/60">{t("find.searchingRides")}</p>
-        ) : searched && results.length === 0 ? (
-          <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">{t("find.noResults")}</p></div>
-        ) : searched && visibleResults.length === 0 ? (
-          <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">{t("find.noResultsPrice")}</p></div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4">
-            {visibleResults.map((r) => (
-              <RideCard key={r.id} ride={r} selected={selected?.id === r.id} onSelect={selectRide} onBook={setBookingRide} />
-            ))}
-          </div>
-        )}
-
-        {/* Unified matching: open ride requests on the same route —
-            join one instead of waiting for a driver to offer. */}
-        {searched && !loading && requestMatches.length > 0 ? (
-          <div className="mt-8">
-            <h2 className="mb-3 text-lg font-medium text-forest dark:text-mint">
-              {t("find.similarRequests", { n: requestMatches.length })}
-            </h2>
-            <p className="mb-3 text-sm text-forest/60 dark:text-mint/60">{t("find.similarRequestsSub")}</p>
-            <div className="grid grid-cols-1 gap-4">
-              {requestMatches.map((req) => (
-                <article key={req.id} className="card">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 font-medium">{req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}</p>
-                    <span className="badge shrink-0">{(req.matchScore ?? req.matchPercentage) != null ? t("find.match", { n: req.matchScore ?? req.matchPercentage ?? 0 }) : ""}</span>
-                  </div>
-                  <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                    {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"} · {t("find.riders", { n: (req.passengers ?? []).length || req.memberCount || 1 })}{req.seatsLeft != null ? ` · ${t("card.seatsLeft", { n: req.seatsLeft })}` : ""}
-                  </p>
-                  <p className="mt-2 text-sm">{t("find.estimated")}: <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span></p>
-                  <div className="mt-4">
-                    <button
-                      type="button"
-                      className="btn-primary w-full py-3.5 text-base sm:w-auto"
-                      disabled={joiningReqId === req.id}
-                      onClick={() => joinRequestMatch(req)}
-                    >
-                      {joiningReqId === req.id ? t("find.joining") : t("find.join")}
-                    </button>
-                  </div>
-                </article>
+              {error && (
+                <p className="sr-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="sr-between sr-history">
+                <h2>{t(recent.length ? "plan.recent" : "plan.popular")}</h2>
+                <button onClick={() => setPopup("end")}>{t("plan.all")}</button>
+              </div>
+              {destinations.slice(0, 3).map((place, i) => (
+                <button className="sr-row" key={place.lat + "," + place.lng} onClick={() => pick("end", place)}>
+                  <span className="sr-bubble">{recent.length ? <History size={20} /> : <MapPin size={20} />}</span>
+                  <span>
+                    {place.label}
+                    <small>{recent.length ? t("plan.city") : popular[i][1]}</small>
+                  </span>
+                  <ArrowUpRight size={18} />
+                </button>
               ))}
             </div>
+          </>
+        ) : (
+          <div className="sr-body sr-results">
+            <div className="sr-between">
+              <button onClick={editRoute} disabled={loading || !!joiningReqId} aria-label={t("common.back")}>
+                <ArrowLeft />
+              </button>
+              <h1>{t("plan.route")}</h1>
+            </div>
+            <div className="sr-summary">
+              <p>{startLabel}</p>
+              <p>{endLabel}</p>
+            </div>
+            {error && (
+              <p className="sr-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="sr-between sr-history">
+              <h2>{t("find.resultsCount", { n: visibleResults.length })}</h2>
+              <button onClick={() => setPopup("max")}>
+                <SlidersHorizontal size={16} />
+                {maxPrice ? fmtMMK(+maxPrice) : t("plan.max")}
+              </button>
+            </div>
+            {loading ? (
+              <p role="status">{t("find.searchingRides")}</p>
+            ) : (
+              <>
+                {!visibleResults.length && <p className="section-sub">{t(maxPrice ? "find.noResultsPrice" : "find.noResults")}</p>}
+                {visibleResults.map((ride) => (
+                  <RideCard
+                    key={ride.id}
+                    ride={ride}
+                    quantity={seats}
+                    selected={selected?.id === ride.id}
+                    onSelect={setSelected}
+                    onBook={setBookingRide}
+                  />
+                ))}
+                {seats === 1 && (
+                  <button className="btn-outline mt-4 w-full" onClick={() => continueTo("request")}>
+                    {t("plan.request")}
+                  </button>
+                )}
+                {seats === 1 && (
+                  <details className="mt-4 text-sm">
+                    <summary>{t("plan.match")}</summary>
+                    <PricePreview start={start} end={end} />
+                  </details>
+                )}
+                {seats === 1 && !loading && requestMatches.length > 0 ? (
+                  <div className="mt-8">
+                    <h2 className="mb-3 text-lg font-medium text-forest dark:text-mint">
+                      {t("find.similarRequests", { n: requestMatches.length })}
+                    </h2>
+                    <p className="mb-3 text-sm text-forest/60 dark:text-mint/60">{t("find.similarRequestsSub")}</p>
+                    <div className="grid grid-cols-1 gap-4">
+                      {requestMatches.map((req) => (
+                        <article key={req.id} className="card">
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="min-w-0 font-medium">
+                              {req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}
+                            </p>
+                            <span className="badge shrink-0">
+                              {(req.matchScore ?? req.matchPercentage) != null
+                                ? t("find.match", { n: req.matchScore ?? req.matchPercentage ?? 0 })
+                                : ""}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
+                            {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"}{" "}
+                            · {t("find.riders", { n: (req.passengers ?? []).length || req.memberCount || 1 })}
+                            {req.seatsLeft != null ? ` · ${t("card.seatsLeft", { n: req.seatsLeft })}` : ""}
+                          </p>
+                          <p className="mt-2 text-sm">
+                            {t("find.estimated")}:{" "}
+                            <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>
+                          </p>
+                          <div className="mt-4">
+                            <button
+                              type="button"
+                              className="btn-primary w-full py-3.5 text-base sm:w-auto"
+                              disabled={!!joiningReqId}
+                              onClick={() => setJoinTarget(req)}
+                            >
+                              {joiningReqId === req.id ? t("find.joining") : t("find.join")}
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
-        ) : null}
-      </div>
-
+        )}
+      </section>
+      {(popup === "start" || popup === "end") && (
+        <PlacePicker
+          guest={guest}
+          pickup={popup === "start"}
+          close={close}
+          locate={locate}
+          onSelect={(place) => pick(popup, place)}
+          onMap={() => {
+            setPicking(popup);
+            setExploring(true);
+            close();
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      {popup === "time" && (
+        <Sheet title={t("find.departure")} close={close}>
+          <button
+            className="sr-choice"
+            onClick={() => {
+              setDepartureTime("");
+              close();
+            }}
+          >
+            {t("plan.now")}
+            {!departureTime && <Check size={18} />}
+          </button>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setDepartureTime(schedule);
+              close();
+            }}
+          >
+            <label className="label mt-4" htmlFor="departureTime">
+              {t("plan.at")}
+            </label>
+            <input
+              className="input"
+              id="departureTime"
+              type="datetime-local"
+              required
+              min={localInputValue()}
+              value={schedule}
+              onChange={(e) => setSchedule(e.target.value)}
+            />
+            <button className="btn-primary mt-4 w-full">{t("common.save")}</button>
+          </form>
+        </Sheet>
+      )}
+      {popup === "seats" && (
+        <Sheet title={t("book.seats")} close={close}>
+          {[1, 2, 3, 4].map((n) => (
+            <button
+              key={n}
+              className="sr-choice"
+              onClick={() => {
+                setSeats(n);
+                close();
+              }}
+            >
+              {t(n === 1 ? "plan.seat" : "plan.seats", { n })}
+              {n === seats && <Check size={18} />}
+            </button>
+          ))}
+        </Sheet>
+      )}
+      {popup === "max" && (
+        <Sheet title={t("plan.max")} close={close}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setMaxPrice(String(new FormData(e.currentTarget).get("fare") || ""));
+              close();
+            }}
+          >
+            <label className="label" htmlFor="maxPrice">
+              {t("find.maxPrice")}
+            </label>
+            <input name="fare" id="maxPrice" className="input" type="number" min={0} defaultValue={maxPrice} />
+            <button className="btn-primary mt-4 w-full">{t("common.save")}</button>
+          </form>
+        </Sheet>
+      )}
+      {joinTarget && (
+        <Sheet title={t("plan.confirmJoin")} close={() => setJoinTarget(null)}>
+          <p>
+            {startLabel} → {endLabel}
+          </p>
+          <p className="section-sub">
+            {t("find.estimated")} · {fmtMMK(joinTarget.estimatedPrice ?? joinTarget.estimated_price)}
+          </p>
+          <button
+            className="btn-primary mt-4 w-full"
+            onClick={() => {
+              setJoinTarget(null);
+              void joinRequestMatch(joinTarget);
+            }}
+          >
+            {t("find.join")}
+          </button>
+        </Sheet>
+      )}
       {bookingRide ? (
         <BookingModal
           ride={bookingRide}
           balance={balance}
+          initialSeats={seats}
           pickup={start}
           dropoff={end}
           onClose={() => setBookingRide(null)}

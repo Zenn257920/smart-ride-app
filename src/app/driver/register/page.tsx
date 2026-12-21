@@ -65,7 +65,7 @@ function DriverRegisterInner() {
   }
 
   return (
-    <div className="page-wrap max-w-xl">
+    <div className="sr-auth page-wrap max-w-xl">
       <div className="card">
         <h1 className="page-title">{t("dreg.title")}</h1>
         <p className="section-sub">{t("dreg.sub")}</p>

@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="page-wrap max-w-md">
+    <div className="sr-auth page-wrap max-w-md">
       <div className="card">
         <h1 className="page-title">{t("auth.forgotTitle")}</h1>
         <p className="section-sub">

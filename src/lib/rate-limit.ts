@@ -148,7 +148,6 @@ export const RATE_LIMITS = {
 export function checkRateLimit(
   key: string,
   opts: RateLimitOptions,
-  now: number = Date.now(),
 ): RateLimitCheck {
   return limiter.check(key, opts);
 }

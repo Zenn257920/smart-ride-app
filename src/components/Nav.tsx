@@ -7,34 +7,95 @@ import { useSession, signOut } from "@/lib/auth-client";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationsBell from "@/components/NotificationsBell";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
-import { apiFetch, fmtMMK } from "@/lib/api";
-import { Wallet } from "lucide-react";
 
-/**
- * Slim app header. The old header carried five text links that
- * duplicated the bottom tab bar — a website pattern, not an app one.
- * The tab bar (BottomNav) is now the navigation on every screen size,
- * so the header holds only identity and quick actions: logo, wallet
- * balance, language toggle, theme, notifications, user, logout — plus
- * a visible Admin button next to Login for logged-out visitors
- * (the admin entry point used to be a tiny footer link only).
- */
-export default function Nav() {
+import {
+  CarFront,
+  Tickets,
+  Wallet,
+  ChevronDown,
+  LogOut,
+  LayoutDashboard,
+  UsersRound,
+  Route,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
+import { useRef } from "react";
+
+type Destination = { href: string; label: string; icon: LucideIcon; menu?: boolean };
+
+const PASSENGER_LINKS: Destination[] = [
+  { href: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard, menu: true },
+  { href: "/find-ride", label: "find.title", icon: CarFront },
+  { href: "/ride-requests", label: "nav.requests", icon: UsersRound, menu: true },
+  { href: "/my-rides", label: "rides.title", icon: Tickets },
+  { href: "/wallet", label: "nav.wallet", icon: Wallet },
+];
+const DRIVER_LINKS: Destination[] = [
+  { href: "/dashboard", label: "nav.dashboard", icon: LayoutDashboard, menu: true },
+  { href: "/offer-ride", label: "offer.title", icon: CarFront, menu: true },
+  { href: "/driver/dashboard", label: "bottom.request", icon: Route },
+  { href: "/my-rides", label: "rides.title", icon: Tickets },
+  { href: "/wallet", label: "nav.wallet", icon: Wallet },
+];
+const PUBLIC_LINKS: Destination[] = [
+  { href: "/", label: "find.title", icon: CarFront },
+  { href: "/my-rides", label: "rides.title", icon: Tickets },
+  { href: "/wallet", label: "nav.wallet", icon: Wallet },
+  { href: "/register", label: "reg.title", icon: UsersRound, menu: true },
+  { href: "/admin/login", label: "nav.admin", icon: ShieldCheck, menu: true },
+];
+
+export function mainLinks(driver: boolean, signedIn: boolean) {
+  return !signedIn ? PUBLIC_LINKS : driver ? DRIVER_LINKS : PASSENGER_LINKS;
+}
+
+export function Destinations({ links }: { links: Destination[] }) {
   const pathname = usePathname();
+  const { t } = useLanguage();
+  return links.map(({ href, label, icon: Icon }) => (
+    <Link key={href} href={href} aria-current={pathname === href || (pathname === "/" && href === "/find-ride") ? "page" : undefined}>
+      <Icon size={21} aria-hidden />
+      {t(label)}
+    </Link>
+  ));
+}
+
+export default function Nav() {
   const { data: session } = useSession();
   const user = session?.user as { name?: string; user_type?: string } | undefined;
   const router = useRouter();
+  const pathname = usePathname();
   const { t } = useLanguage();
-  // D2: admin link is shown only when /api/admin/me says so (DB row).
-  // The link is only a hint — /admin and every /api/admin/* route
-  // enforce the flag server-side regardless.
   const [isAdmin, setIsAdmin] = useState(false);
-  const [balance, setBalance] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const driver = user?.user_type === "driver";
+  const links = mainLinks(driver, !!user);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: Event) {
+      if (!menu.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!user) {
       setIsAdmin(false);
-      setBalance(null);
       return;
     }
     let cancelled = false;
@@ -51,100 +112,70 @@ export default function Nav() {
     };
   }, [user]);
 
-  useEffect(() => {
-    if (!user || isAdmin) {
-      setBalance(null);
-      return;
-    }
-    let cancelled = false;
-    apiFetch<{ balance?: number; data?: { balance?: number } }>("/api/wallet/balance")
-      .then((b) => {
-        if (!cancelled) setBalance(typeof b.balance === "number" ? b.balance : b.data?.balance ?? null);
-      })
-      .catch(() => {
-        /* balance pill stays hidden on failure */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, isAdmin]);
+  if (pathname?.startsWith("/admin")) return null;
 
   async function handleSignOut() {
     await signOut();
+    setOpen(false);
     router.push("/login");
     router.refresh();
   }
 
-  // Admin pages have their own shell (AdminShell) — no user nav there.
-  // usePathname works during SSR, so the server HTML already omits it.
-  if (pathname?.startsWith("/admin")) return null;
-
   return (
-    <header className="sticky top-0 z-40 bg-forest">
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="SharedRide logo" className="h-9 w-9 shrink-0 rounded-lg object-contain" />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[15px] font-medium text-white">Innovix SharedRide</span>
-            <span className="block text-[11px] text-mint/80">{t("nav.tagline")}</span>
-          </span>
+    <header className="sr-header">
+      <Link href="/" className="sr-brand">
+        SharedRide
+      </Link>
+      {isAdmin ? (
+        <Link href="/admin" className="sr-admin-link">
+          {t("nav.admin")}
         </Link>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <LanguageToggle />
-          <ThemeToggle />
-          {user && !isAdmin ? (
-            <Link
-              href="/wallet"
-              className="hidden items-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-sm font-medium text-mint transition-colors hover:bg-white/20 hover:text-white sm:inline-flex"
+      ) : (
+        <nav className="sr-nav hidden md:flex" aria-label="Main">
+          <Destinations links={links.filter((item) => !item.menu)} />
+        </nav>
+      )}
+      <div className="sr-actions">
+        {user ? (
+          <NotificationsBell />
+        ) : (
+          <Link className="sr-login" href="/login">
+            {t("nav.login")}
+          </Link>
+        )}
+        <div ref={menu}>
+          <button
+            type="button"
+            className="sr-account"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-label={user?.name || t("nav.language")}
+          >
+            <span>{isAdmin ? t("nav.admin") : user ? t(driver ? "reg.driver" : "reg.passenger") : t("nav.language")}</span>
+            <ChevronDown size={16} aria-hidden />
+            <span className="sr-avatar" aria-hidden />
+          </button>
+          {open && (
+            <div
+              className="sr-dropdown"
+              onClick={(e) => {
+                if ((e.target as Element).closest("a")) setOpen(false);
+              }}
             >
-              <Wallet aria-hidden className="h-4 w-4" />
-              {balance != null ? fmtMMK(balance) : "…"}
-            </Link>
-          ) : null}
-          {user ? <NotificationsBell /> : null}
-          {isAdmin ? (
-            <Link href="/admin" className="rounded-full px-3 py-2 text-sm text-mint transition-colors hover:bg-white/10 hover:text-white">
-              {t("nav.admin")}
-            </Link>
-          ) : null}
-          {user ? (
-            <div className="hidden items-center gap-2 lg:flex">
-              <Link href="/dashboard" className="block max-w-[120px] truncate rounded-full bg-mint px-4 py-2 text-sm font-medium text-forest transition-colors hover:bg-mint-deep lg:max-w-[160px]">
-                {user.name ?? t("nav.dashboard")}
-              </Link>
-              <button type="button" onClick={handleSignOut} className="rounded-full px-3 py-2 text-sm text-mint/90 hover:bg-white/10 hover:text-white">
-                {t("nav.logout")}
-              </button>
-            </div>
-          ) : (
-            <div className="flex shrink-0 items-center gap-1.5">
-              <Link href="/admin/login" className="rounded-full border border-white/30 px-3 py-2 text-sm font-medium text-mint transition-colors hover:bg-white/10 hover:text-white">
-                {t("nav.admin")}
-              </Link>
-              <Link href="/login" className="rounded-full bg-mint px-4 py-2 text-sm font-medium text-forest transition-colors hover:bg-mint-deep">
-                {t("nav.login")}
-              </Link>
+              {user && <strong>{user.name}</strong>}
+              {!isAdmin && <Destinations links={links.filter((item) => item.menu)} />}
+              <div className="flex justify-between items-center">
+                <LanguageToggle />
+                <ThemeToggle />
+              </div>
+              {user && (
+                <button type="button" onClick={handleSignOut}>
+                  <LogOut size={18} />
+                  {t("nav.logout")}
+                </button>
+              )}
             </div>
           )}
-          {/* Mobile logout: the hamburger is gone, and the full user chip
-              only shows at sm+. On phones the logout is this icon button;
-              the Dashboard (bottom nav) shows the user's name. */}
-          {user ? (
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-mint/80 hover:bg-white/10 hover:text-mint lg:hidden"
-              aria-label={t("nav.logout")}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-            </button>
-          ) : null}
         </div>
       </div>
     </header>

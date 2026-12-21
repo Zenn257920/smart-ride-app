@@ -20,7 +20,7 @@ describe("nav visibility (desktop top nav, admin hides rider nav, bell panel)", 
   test("admin accounts see no rider/driver navigation", () => {
     const nav = src("components/Nav.tsx");
     // Admin branch renders only the Admin link; rider links render for others.
-    expect(nav).toMatch(/isAdmin \? \([\s\S]*?Admin[\s\S]*?\) : \(/);
+    expect(nav).toMatch(/isAdmin \? \([\s\S]*?href="\/admin"[\s\S]*?\) : \(/);
     const bottom = src("components/BottomNav.tsx");
     expect(bottom).toContain("/api/admin/me");
     expect(bottom).toContain("if (isAdmin) return null");

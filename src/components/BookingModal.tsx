@@ -22,6 +22,7 @@ import { useLanguage } from "@/lib/i18n";
 interface BookingModalProps {
   ride: RideLike;
   balance: number | null;
+  initialSeats?: number;
   /** The rider's own pickup/dropoff from the search that found this
    * ride — sent with the booking so the server prices with the same
    * segment inputs search used (A2: seen price == charged price). */
@@ -31,7 +32,7 @@ interface BookingModalProps {
   onBooked: () => void;
 }
 
-export default function BookingModal({ ride, balance, pickup, dropoff, onClose, onBooked }: BookingModalProps) {
+export default function BookingModal({ ride, balance, initialSeats = 1, pickup, dropoff, onClose, onBooked }: BookingModalProps) {
   const { t } = useLanguage();
   const [method, setMethod] = useState<"ewallet" | "cash">("ewallet");
   const [loading, setLoading] = useState(false);
@@ -40,7 +41,7 @@ export default function BookingModal({ ride, balance, pickup, dropoff, onClose, 
   // per-seat segment price x seats — the same amounts the server
   // charges (B3: the modal total == the charged total).
   const maxSeats = Math.max(1, rideSeatsAvailable(ride) ?? 1);
-  const [seats, setSeats] = useState(1);
+  const [seats, setSeats] = useState(initialSeats);
   const safeSeats = Math.max(1, Math.min(maxSeats, seats));
 
   // A3 idempotency: one key per modal-open. A retry of THIS booking

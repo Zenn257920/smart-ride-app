@@ -41,7 +41,7 @@ export default function LoginPage() {
           await apiFetch("/api/driver/dashboard");
           router.push("/driver/dashboard");
         } catch {
-          router.push("/dashboard");
+          router.push("/");
         }
         router.refresh();
         return;
@@ -49,7 +49,7 @@ export default function LoginPage() {
       const res = await signIn.email({ email: identifier.trim(), password });
       if (res?.error) throw new Error(res.error.message || t("auth.wrongCreds"));
       const user = (res?.data as { user?: { user_type?: string } } | undefined)?.user;
-      router.push(user?.user_type === "driver" ? "/driver/dashboard" : "/dashboard");
+      router.push(user?.user_type === "driver" ? "/driver/dashboard" : "/");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.loginFail"));
@@ -59,7 +59,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="page-wrap max-w-md">
+    <div className="sr-auth page-wrap max-w-md">
       <div className="card">
         <h1 className="page-title">{t("auth.loginTitle")}</h1>
         <p className="section-sub">{t("auth.loginSub")}</p>

@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LocateFixed, Plus, Minus } from "lucide-react";
+import { YangonCover } from "./TripLayout";
+import { useLanguage } from "@/lib/i18n";
 import type { LatLng } from "@/lib/api";
 import { YANGON } from "@/lib/api";
 import {
@@ -26,6 +29,8 @@ interface RideMapProps {
   routeCoordinates?: Array<[number, number]>;
   onPick?: (lat: number, lng: number) => void;
   height?: number;
+  planner?: boolean;
+  routeLabel?: string;
   // D4: when false, marker updates redraw the markers but do NOT
   // re-fit the viewport — used by the passenger live view, where the
   // driver marker moves every poll and re-fitting would yank the map
@@ -39,13 +44,18 @@ export default function RideMap({
   routeCoordinates,
   onPick,
   height = 320,
+  planner = false,
+  routeLabel,
   autoFit = true,
 }: RideMapProps) {
+  const [tiles, setTiles] = useState<"waiting" | "ready" | "failed">("waiting");
+  const [attempt, setAttempt] = useState(0);
   const divRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<unknown>(null);
-  const layerRef = useRef<unknown>(null);
-  const propsRef = useRef({ center, markers, routeCoordinates, onPick });
-  propsRef.current = { center, markers, routeCoordinates, onPick };
+  const { t } = useLanguage();
+  const mapRef = useRef<import("leaflet").Map | null>(null);
+  const drawRef = useRef<((fit: boolean) => void) | null>(null);
+  const propsRef = useRef({ center, markers, routeCoordinates, onPick, routeLabel });
+  propsRef.current = { center, markers, routeCoordinates, onPick, routeLabel };
 
   useEffect(() => {
     let cancelled = false;
@@ -103,6 +113,9 @@ export default function RideMap({
         pendingTiles = Math.max(0, pendingTiles - 1);
         lastProgressAt = Date.now();
         consecutiveErrors += 1;
+        if (!cancelled && providerIndex === providers.length - 1) {
+          setTiles(status => status === "waiting" ? "failed" : status);
+        }
         const next = fallbackProvider(
           providers,
           providerIndex,
@@ -114,6 +127,7 @@ export default function RideMap({
         }
       });
       tileLayer.on("tileload", () => {
+        if (!cancelled) setTiles("ready");
         pendingTiles = Math.max(0, pendingTiles - 1);
         lastProgressAt = Date.now();
         consecutiveErrors = 0;
@@ -191,6 +205,7 @@ export default function RideMap({
     if (divRef.current && typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(() => {
         if (!cancelled && map) map.invalidateSize();
+        if (planner && !cancelled) draw(true);
       });
       resizeObserver.observe(divRef.current);
     }
@@ -199,19 +214,19 @@ export default function RideMap({
       const L = await import("leaflet");
       if (cancelled || !divRef.current) return;
       Lmod = L;
-      map = L.map(divRef.current, { scrollWheelZoom: true }).setView(
+      map = L.map(divRef.current, { scrollWheelZoom: true, zoomControl: !planner, zoomSnap: planner ? 0.1 : 1 }).setView(
         [propsRef.current.center.lat, propsRef.current.center.lng],
         13,
       );
       layer = L.layerGroup().addTo(map);
       mapRef.current = map;
-      layerRef.current = layer;
-      if (propsRef.current.onPick) {
+      drawRef.current = draw;
+      if (planner || propsRef.current.onPick) {
         map.on("click", (e: import("leaflet").LeafletMouseEvent) => {
           propsRef.current.onPick?.(e.latlng.lat, e.latlng.lng);
         });
       }
-      draw();
+      draw(true);
       // Tiles: tile.openstreetmap.org is unreachable from Myanmar ISPs
       // without a VPN, so probe the providers in order and use the
       // first one that answers. Markers/route above are already drawn —
@@ -231,36 +246,58 @@ export default function RideMap({
       map.invalidateSize();
     })();
 
-    function draw() {
+
+    function draw(fit: boolean) {
       if (!Lmod || !map || !layer) return;
       const L = Lmod;
       layer.clearLayers();
-      const { markers: mk, routeCoordinates: rc, center: c } = propsRef.current;
+      const { markers: points, routeCoordinates: route, center: origin, routeLabel: caption } = propsRef.current;
       const bounds: Array<[number, number]> = [];
-      if (rc && rc.length > 1) {
-        L.polyline(rc, { color: "#1E4927", weight: 4, opacity: 0.85 }).addTo(layer);
-        bounds.push(...rc);
-      }
-      for (const m of mk) {
-        const color = m.color === "mint" ? "#C5EDCB" : m.color === "dark" ? "#14351c" : "#1E4927";
-        const icon = L.divIcon({
-          className: "",
-          html: `<div style="background:${color};color:${m.color === "mint" ? "#1E4927" : "#fff"};border:2px solid #fff;border-radius:9999px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.3)">${m.label ? m.label.charAt(0) : "●"}</div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
-        });
-        L.marker([m.lat, m.lng], { icon }).addTo(layer);
-        if (m.label) {
-          L.marker([m.lat, m.lng], { icon }).bindTooltip(m.label, { direction: "top", offset: [0, -16] }).addTo(layer);
+      if (route && route.length > 1) {
+        const style = { interactive: false, lineJoin: "round" as const };
+        L.polyline(route, { ...style, color: "white", weight: 10 }).addTo(layer);
+        const line = L.polyline(route, { ...style, color: "#087655", weight: 6 }).addTo(layer);
+        if (planner && caption) {
+          const text = document.createElement("span");
+          text.textContent = caption;
+          line.bindTooltip(text, { permanent: true, direction: "left", offset: [-10,0], opacity: 1, className: "sr-time" });
         }
-        bounds.push([m.lat, m.lng]);
+        bounds.push(...route);
+      } else if (planner && points.length === 2) {
+        L.polyline(points.map(p => [p.lat, p.lng] as [number, number]), {
+          color: "#087655", weight: 4, dashArray: "6 9", interactive: false,
+        }).addTo(layer);
       }
-      if (bounds.length > 1) {
-        map.fitBounds(bounds, { padding: [24, 24] });
-      } else if (bounds.length === 1) {
-        map.setView(bounds[0], 14);
+      for (const point of points) {
+        const drop = point.color === "dark";
+        const pin = document.createElement("span");
+        pin.className = drop ? "sr-end" : point.color === "mint" ? "sr-driver" : "sr-start";
+        const icon = L.divIcon({ className: "sr-pin", html: pin, iconSize: [26,26], iconAnchor: [13,13] });
+        const marker = L.marker([point.lat, point.lng], { icon }).addTo(layer);
+        if (point.label) {
+          const label = document.createElement("span");
+          label.textContent = point.label;
+          marker.bindTooltip(label, {
+            direction: drop ? "bottom" : "top", offset: [0, drop ? 9 : -22],
+            permanent: planner && point.color !== "mint", opacity: 1, className: "sr-map-label",
+          });
+        }
+        bounds.push([point.lat,point.lng]);
+      }
+      if (!fit) return;
+      const panel = planner ? divRef.current?.closest(".sr-workspace")?.querySelector(".sr-panel") : null;
+      const left = panel && window.innerWidth >= 768 ? panel.getBoundingClientRect().right : 0;
+      const pad = planner ? Math.min(95,map.getSize().x * .15) : 24;
+      const vertical = planner ? Math.min(94, map.getSize().y * .26) : 24;
+      if (bounds.length) {
+        map.fitBounds(bounds, {
+          paddingTopLeft: [left + pad,vertical],
+          paddingBottomRight: [pad,vertical],
+          maxZoom: bounds.length === 1 ? 14 : 17,
+          animate: false,
+        });
       } else {
-        map.setView([c.lat, c.lng], 13);
+        map.setView([origin.lat, origin.lng], 13);
       }
     }
 
@@ -268,52 +305,41 @@ export default function RideMap({
       cancelled = true;
       clearInterval(stallTimer);
       if (resizeObserver) resizeObserver.disconnect();
-      if (map) map.remove();
+      map?.remove();
       mapRef.current = null;
-      layerRef.current = null;
+      drawRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [planner, attempt]);
 
-  // Redraw markers/route when props change.
   useEffect(() => {
-    const map = mapRef.current as import("leaflet").Map | null;
-    const layer = layerRef.current as import("leaflet").LayerGroup | null;
-    if (!map || !layer) return;
-    void import("leaflet").then((L) => {
-      layer.clearLayers();
-      const bounds: Array<[number, number]> = [];
-      if (routeCoordinates && routeCoordinates.length > 1) {
-        L.polyline(routeCoordinates, { color: "#1E4927", weight: 4, opacity: 0.85 }).addTo(layer);
-        bounds.push(...routeCoordinates);
-      }
-      for (const m of markers) {
-        const color = m.color === "mint" ? "#C5EDCB" : m.color === "dark" ? "#14351c" : "#1E4927";
-        const icon = L.divIcon({
-          className: "",
-          html: `<div style="background:${color};color:${m.color === "mint" ? "#1E4927" : "#fff"};border:2px solid #fff;border-radius:9999px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.3)">${m.label ? m.label.charAt(0) : "●"}</div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
-        });
-        const marker = L.marker([m.lat, m.lng], { icon }).addTo(layer);
-        if (m.label) marker.bindTooltip(m.label, { direction: "top", offset: [0, -16] });
-        bounds.push([m.lat, m.lng]);
-      }
-      // D4: live views pass autoFit={false} so a moving driver marker
-      // does not re-centre the map on every poll.
-      if (!autoFit) return;
-      if (bounds.length > 1) map.fitBounds(bounds, { padding: [24, 24] });
-      else if (bounds.length === 1) map.setView(bounds[0], 14);
-    });
-  }, [markers, routeCoordinates, autoFit]);
+    drawRef.current?.(autoFit);
+  }, [markers, routeCoordinates, routeLabel, autoFit]);
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-[20px] ring-1 ring-forest/10 dark:ring-mint/10">
-      <div ref={divRef} style={{ height }} className="w-full" aria-label="Map" />
-      {onPick ? (
-        <p className="bg-mint-soft px-4 py-2 text-xs text-forest dark:bg-[#1E1E1E] dark:text-mint">
-          Tap the map to pick a location.
-        </p>
+    <div className={planner ? "sr-map" : "min-w-0 overflow-hidden rounded-[20px] ring-1 ring-forest/10 dark:ring-mint/10"}>
+      <div ref={divRef} style={{ height: planner ? "100%" : height }} className="w-full" aria-label="Map" />
+      {planner && tiles !== "ready" && (
+        <div className="sr-tile-loader">
+          <YangonCover />
+          <div role="status">
+            {tiles === "failed" ? (
+              <button type="button" onClick={() => { setTiles("waiting"); setAttempt(n => n + 1); }}>
+                {t("plan.map")} · {t("common.retry")}
+              </button>
+            ) : t("common.loading")}
+          </div>
+        </div>
+      )}
+      {planner ? (
+        <div className="sr-tools">
+          <div>
+            <button type="button" onClick={() => mapRef.current?.zoomIn()} aria-label="Zoom in"><Plus /></button>
+            <button type="button" onClick={() => mapRef.current?.zoomOut()} aria-label="Zoom out"><Minus /></button>
+          </div>
+          <button type="button" onClick={() => drawRef.current?.(true)} aria-label={t("plan.recenter")}><LocateFixed /></button>
+        </div>
+      ) : onPick ? (
+        <p className="bg-mint-soft px-4 py-2 text-xs text-forest dark:bg-[#1E1E1E] dark:text-mint">{t("find.pickOnMap")}</p>
       ) : null}
     </div>
   );

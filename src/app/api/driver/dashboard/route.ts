@@ -13,7 +13,6 @@ import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   bookings,
-  drivers,
   requestRejections,
   requestPassengers,
   rideRequests,

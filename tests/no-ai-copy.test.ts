@@ -8,7 +8,7 @@ import { join } from "node:path";
 // mention AI as history (e.g. src/lib/matching.ts); this test only scans
 // the user-facing sources.
 const USER_FACING_DIRS = ["src/app", "src/components"];
-const USER_FACING_FILES = ["public/manifest.webmanifest"];
+const USER_FACING_FILES = ["public/manifest.webmanifest", "src/lib/i18n.tsx"];
 
 const BANNED: RegExp[] = [
   /AI-Powered/,
@@ -56,12 +56,13 @@ describe("no AI copy in user-facing strings", () => {
   });
 
   test("honest replacement wording is present (guards against a vacuous pass)", () => {
-    const home = readFileSync("src/app/page.tsx", "utf8");
-    expect(home).toContain("လမ်းကြောင်းတူ Carpooling");
-    expect(home).toContain("ပျမ်းမျှ ချိတ်ဆက်ချိန်");
+    const planner = readFileSync("src/components/BookRide.tsx", "utf8");
+    expect(planner).toContain('t("find.title")');
+    expect(planner).toContain("departureTime:");
+    expect(planner).toContain("startLat:");
     const layout = readFileSync("src/app/layout.tsx", "utf8");
     expect(layout).toContain("လမ်းကြောင်းနဲ့ အချိန်တူ ခရီးသည်တွေနဲ့ ချိတ်ဆက်ပေးတဲ့ Carpooling");
     const footer = readFileSync("src/components/Footer.tsx", "utf8");
-    expect(footer).toContain("Carpooling Platform");
+    expect(footer).toContain('t("footer.rights")');
   });
 });

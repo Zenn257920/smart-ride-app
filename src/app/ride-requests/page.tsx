@@ -12,6 +12,8 @@ import LocationField from "@/components/LocationField";
 import PricePreview from "@/components/PricePreview";
 import { RefreshCw, X } from "lucide-react";
 import { buildRequestReceipt, type RequestReceiptData } from "@/lib/receipt";
+import { TripBanner, YangonCover } from "@/components/TripLayout";
+import { readTripDraft } from "@/lib/trip-draft";
 import { useLanguage } from "@/lib/i18n";
 import {
   apiFetch,
@@ -28,7 +30,12 @@ import {
 } from "@/lib/api";
 import { resolveTypedLocation } from "@/lib/geocode-fallback";
 
-const RideMap = dynamic(() => import("@/components/RideMap"), { ssr: false, loading: () => <div className="flex h-80 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">Loading map…</div> });
+const RideMap = dynamic(() => import("@/components/RideMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-80 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">Loading map…</div>
+  ),
+});
 
 type Tab = "all" | "create" | "mine";
 
@@ -36,11 +43,7 @@ export default function RideRequestsPage() {
   const { t } = useLanguage();
   return (
     <AuthGuard>
-      <RoleGuard
-        allow={["passenger"]}
-        redirectTo="/driver/dashboard"
-        message={t("req.roleMsg")}
-      >
+      <RoleGuard allow={["passenger"]} redirectTo="/driver/dashboard" message={t("req.roleMsg")}>
         <RideRequestsInner />
       </RoleGuard>
     </AuthGuard>
@@ -78,6 +81,18 @@ function RideRequestsInner() {
   const [existingOffers, setExistingOffers] = useState<RideLike[]>([]);
   const [checkingOffers, setCheckingOffers] = useState(false);
   const [bookingOffer, setBookingOffer] = useState<RideLike | null>(null);
+
+  useEffect(() => {
+    const trip = readTripDraft("request");
+    if (!trip) return;
+    setTab("create");
+    setStart(trip.start);
+    setStartLabel(trip.start.label);
+    setEnd(trip.end);
+    setEndLabel(trip.end.label);
+    if (trip.departure) setDepartureTime(trip.departure);
+    sessionStorage.removeItem("sr-request");
+  }, []);
 
   // Join modal
   const [joining, setJoining] = useState<RideRequestLike | null>(null);
@@ -231,10 +246,7 @@ function RideRequestsInner() {
       } catch {
         /* balance optional */
       }
-      const built =
-        balanceAfter != null
-          ? buildRequestReceipt("create", data, balanceAfter)
-          : null;
+      const built = balanceAfter != null ? buildRequestReceipt("create", data, balanceAfter) : null;
       if (built) setReceipt(built);
       setStartLabel("");
       setEndLabel("");
@@ -305,10 +317,7 @@ function RideRequestsInner() {
       } catch {
         /* balance optional */
       }
-      const built =
-        balanceAfter != null
-          ? buildRequestReceipt("join", data, balanceAfter)
-          : null;
+      const built = balanceAfter != null ? buildRequestReceipt("join", data, balanceAfter) : null;
       if (built) setReceipt(built);
       setJoining(null);
       await load();
@@ -325,11 +334,7 @@ function RideRequestsInner() {
     try {
       const data = await apiFetch<{ refunded?: number }>(`/api/ride-requests/${id}/leave`, { method: "POST", body: JSON.stringify({}) });
       const refunded = typeof data.refunded === "number" ? data.refunded : 0;
-      setNotice(
-        refunded > 0
-          ? t("req.leftRefund", { amount: fmtMMK(refunded) })
-          : t("req.left"),
-      );
+      setNotice(refunded > 0 ? t("req.leftRefund", { amount: fmtMMK(refunded) }) : t("req.left"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("req.leaveFail"));
@@ -340,7 +345,10 @@ function RideRequestsInner() {
     setNotice("");
     setError("");
     try {
-      const data = await apiFetch<{ refunded?: number; totalRefunded?: number }>(`/api/ride-requests/${id}/cancel`, { method: "POST", body: JSON.stringify({}) });
+      const data = await apiFetch<{ refunded?: number; totalRefunded?: number }>(`/api/ride-requests/${id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
       const refunded = typeof data.refunded === "number" ? data.refunded : 0;
       const totalRefunded = typeof data.totalRefunded === "number" ? data.totalRefunded : 0;
       setNotice(
@@ -363,165 +371,315 @@ function RideRequestsInner() {
   ];
 
   return (
-    <div className="page-wrap">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="page-title">Ride requests</h1>
-          <p className="section-sub">Shared requests from passengers — join one, or create your own and split the fare.</p>
-        </div>
-        <button type="button" onClick={refresh} disabled={refreshing} className="btn-outline">{refreshing ? t("req.refreshing") : (<><RefreshCw aria-hidden className="mr-1 inline h-4 w-4" />{t("req.refresh")}</>)}</button>
-      </div>
-
-      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
-      {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
-
-      <div className="mt-5 flex gap-2">
-        {(["all", "create", "mine"] as const).map((tb) => (
-          <button
-            key={tb}
-            type="button"
-            onClick={() => setTab(tb)}
-            aria-pressed={tab === tb}
-            className={`btn ${tab === tb ? "btn-primary" : "btn-outline"}`}
-          >
-            {tb === "all" ? t("req.allTab", { n: requests.length }) : tb === "create" ? t("req.createTab") : t("req.mineTab", { n: mine.length })}
-          </button>
-        ))}
-      </div>
-
+    <div className="sr-workspace">
       {tab === "create" ? (
-        <form onSubmit={createRequest} className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="card min-w-0 space-y-4">
-            <LocationField id="reqStartLocation" label={t("find.from")} value={startLabel} onChange={(v) => { setStartLabel(v); setStart(null); }} onSelect={(h: GeocodeHit) => { setStartLabel(h.label); setStart({ lat: h.lat, lng: h.lng }); }} />
-            <LocationField id="reqEndLocation" label={t("find.to")} value={endLabel} onChange={(v) => { setEndLabel(v); setEnd(null); }} onSelect={(h: GeocodeHit) => { setEndLabel(h.label); setEnd({ lat: h.lat, lng: h.lng }); }} />
-            <div>
-              <label htmlFor="reqDepartureTime" className="label">{t("find.departure")}</label>
-              <input id="reqDepartureTime" className="input" type="datetime-local" min={localInputValue(new Date())} value={departureTime} onChange={(e) => setDepartureTime(e.target.value)} required />
-            </div>
-            <p className="rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">
-              {t("req.prepayment", { balance: balance != null ? fmtMMK(balance) : "—" })}
-            </p>
-            {createError ? <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{createError}</p> : null}
-            <button type="submit" disabled={creating || checkingOffers} className="btn-primary w-full py-3.5 text-base">{checkingOffers ? t("req.checkingOffers") : creating ? t("req.creating") : t("req.createBtn")}</button>
-            {existingOffers.length > 0 ? (
-              <div className="rounded-[12px] border-2 border-forest/20 p-3 dark:border-mint/25">
-                <p className="text-sm font-medium">{t("req.existingTitle")}</p>
-                <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">{t("req.existingSub")}</p>
-                <div className="mt-3 space-y-3">
-                  {existingOffers.map((offer) => (
-                    <div key={offer.id} className="rounded-[12px] bg-mint-soft p-3 dark:bg-[#1E1E1E]">
-                      <p className="text-sm font-medium">{offer.startLabel ?? offer.start_label} → {offer.endLabel ?? offer.end_label}</p>
-                      <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                        {fmtTime(offer.departureTime ?? offer.departure_time)} · {offer.driverName ?? offer.driver_name ?? "Driver"}{offer.carModel ?? offer.car_model ? ` · ${offer.carModel ?? offer.car_model}` : ""} · {fmtMMK(offer.totalPrice ?? offer.total_price ?? offer.discountedPrice ?? offer.discounted_price)}
-                      </p>
-                      <button type="button" className="btn-primary mt-2 w-full py-3.5" onClick={() => setBookingOffer(offer)}>{t("req.bookBtn")}</button>
-                    </div>
-                  ))}
-                </div>
-                <button type="button" className="btn-outline mt-3 w-full py-3.5" disabled={creating} onClick={(e) => createRequest(e, true)}>
-                  {t("req.createAnyway")}
-                </button>
-              </div>
-            ) : null}
-          </div>
-          <div className="min-w-0">
-            <RideMap center={start ?? YANGON} markers={markers} onPick={(lat, lng) => {
-              if (!start) { setStart({ lat, lng }); setStartLabel(t("req.pickedOnMap")); }
-              else if (!end) { setEnd({ lat, lng }); setEndLabel(t("req.pickedOnMap")); }
-            }} height={360} />
-            <div className="mt-4"><PricePreview start={start} end={end} label={t("price.estimate")} /></div>
-          </div>
-        </form>
+        <RideMap
+          center={start ?? YANGON}
+          markers={markers}
+          onPick={(lat, lng) => {
+            if (!start) {
+              setStart({ lat, lng });
+              setStartLabel(t("req.pickedOnMap"));
+            } else if (!end) {
+              setEnd({ lat, lng });
+              setEndLabel(t("req.pickedOnMap"));
+            }
+          }}
+          planner
+        />
       ) : (
-        <div className="mt-5">
-          {loading ? (
-            <p className="text-sm text-forest/60 dark:text-mint/60">{t("req.loading")}</p>
-          ) : shown.length === 0 ? (
-            <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">{tab === "mine" ? t("req.noMine") : t("req.noOpen")}</p></div>
+        <YangonCover />
+      )}
+      <section className="sr-panel sr-forms">
+        <TripBanner title={t("nav.requests")} />
+        <div className="sr-body">
+          {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
+          {error ? (
+            <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+              {error}
+            </p>
+          ) : null}
+
+          <div className="sr-tabs">
+            {(["all", "create", "mine"] as const).map((tb) => (
+              <button key={tb} type="button" onClick={() => setTab(tb)} aria-pressed={tab === tb} className="text-sm">
+                {tb === "all"
+                  ? t("req.allTab", { n: requests.length })
+                  : tb === "create"
+                    ? t("req.createTab")
+                    : t("req.mineTab", { n: mine.length })}
+              </button>
+            ))}
+            <button type="button" onClick={refresh} disabled={refreshing} aria-label={t("req.refresh")}>
+              <RefreshCw aria-hidden className={refreshing ? "mx-auto h-4 w-4 animate-spin" : "mx-auto h-4 w-4"} />
+            </button>
+          </div>
+
+          {tab === "create" ? (
+            <form onSubmit={createRequest} className="mt-5 space-y-4">
+              <div className="space-y-4">
+                <LocationField
+                  id="reqStartLocation"
+                  label={t("find.from")}
+                  value={startLabel}
+                  onChange={(v) => {
+                    setStartLabel(v);
+                    setStart(null);
+                  }}
+                  onSelect={(h: GeocodeHit) => {
+                    setStartLabel(h.label);
+                    setStart({ lat: h.lat, lng: h.lng });
+                  }}
+                />
+                <LocationField
+                  id="reqEndLocation"
+                  label={t("find.to")}
+                  value={endLabel}
+                  onChange={(v) => {
+                    setEndLabel(v);
+                    setEnd(null);
+                  }}
+                  onSelect={(h: GeocodeHit) => {
+                    setEndLabel(h.label);
+                    setEnd({ lat: h.lat, lng: h.lng });
+                  }}
+                />
+                <div>
+                  <label htmlFor="reqDepartureTime" className="label">
+                    {t("find.departure")}
+                  </label>
+                  <input
+                    id="reqDepartureTime"
+                    className="input"
+                    type="datetime-local"
+                    min={localInputValue(new Date())}
+                    value={departureTime}
+                    onChange={(e) => setDepartureTime(e.target.value)}
+                    required
+                  />
+                </div>
+                <p className="rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">
+                  {t("req.prepayment", { balance: balance != null ? fmtMMK(balance) : "—" })}
+                </p>
+                {createError ? (
+                  <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+                    {createError}
+                  </p>
+                ) : null}
+                <button type="submit" disabled={creating || checkingOffers} className="btn-primary w-full py-3.5 text-base">
+                  {checkingOffers ? t("req.checkingOffers") : creating ? t("req.creating") : t("req.createBtn")}
+                </button>
+                {existingOffers.length > 0 ? (
+                  <div className="rounded-[12px] border-2 border-forest/20 p-3 dark:border-mint/25">
+                    <p className="text-sm font-medium">{t("req.existingTitle")}</p>
+                    <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">{t("req.existingSub")}</p>
+                    <div className="mt-3 space-y-3">
+                      {existingOffers.map((offer) => (
+                        <div key={offer.id} className="rounded-[12px] bg-mint-soft p-3 dark:bg-[#1E1E1E]">
+                          <p className="text-sm font-medium">
+                            {offer.startLabel ?? offer.start_label} → {offer.endLabel ?? offer.end_label}
+                          </p>
+                          <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
+                            {fmtTime(offer.departureTime ?? offer.departure_time)} · {offer.driverName ?? offer.driver_name ?? "Driver"}
+                            {(offer.carModel ?? offer.car_model) ? ` · ${offer.carModel ?? offer.car_model}` : ""} ·{" "}
+                            {fmtMMK(offer.totalPrice ?? offer.total_price ?? offer.discountedPrice ?? offer.discounted_price)}
+                          </p>
+                          <button type="button" className="btn-primary mt-2 w-full py-3.5" onClick={() => setBookingOffer(offer)}>
+                            {t("req.bookBtn")}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-outline mt-3 w-full py-3.5"
+                      disabled={creating}
+                      onClick={(e) => createRequest(e, true)}
+                    >
+                      {t("req.createAnyway")}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              <div className="min-w-0">
+                <div className="mt-4">
+                  <PricePreview start={start} end={end} label={t("price.estimate")} />
+                </div>
+              </div>
+            </form>
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {shown.map((req) => {
-                const isMine = (req.passengerId ?? req.passenger_id) === myId;
-                const joined = (req.passengers ?? []).some((p) => (p.passengerId ?? p.passenger_id ?? p.id) === myId);
-                return (
-                  <article key={req.id} className="card">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="min-w-0 font-medium">{req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}</p>
-                      <span className="badge shrink-0">{req.status ?? "open"}</span>
-                    </div>
-                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                      {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"} · {t("req.riders", { n: (req.passengers ?? []).length || req.passengerCount || 1 })}
-                    </p>
-                    <p className="mt-2 text-sm">{t("req.estimated")}: <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>{req.prepaidAmount ?? req.prepaid_amount ? ` · ${t("req.prepaid", { amount: fmtMMK(req.prepaidAmount ?? req.prepaid_amount) })}` : ""}</p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {!isMine && !joined && req.status === "open" ? (
-                        <button type="button" className="btn-primary" onClick={() => { setJoining(req); setJoinError(""); setJoinStart(null); setJoinEnd(null); setJoinStartLabel(""); setJoinEndLabel(""); }}>{t("req.join")}</button>
-                      ) : null}
-                      {joined && !isMine ? (
-                        <button type="button" className="btn-outline" onClick={() => leaveRequest(req.id)}>{t("req.leave")}</button>
-                      ) : null}
-                      {isMine ? (
-                        <button type="button" className="btn-outline" onClick={() => cancelRequest(req.id)}>{t("req.cancelReq")}</button>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              })}
+            <div className="mt-5">
+              {loading ? (
+                <p className="text-sm text-forest/60 dark:text-mint/60">{t("req.loading")}</p>
+              ) : shown.length === 0 ? (
+                <div className="card">
+                  <p className="text-sm text-forest/70 dark:text-mint/70">{tab === "mine" ? t("req.noMine") : t("req.noOpen")}</p>
+                </div>
+              ) : (
+                <div className="sr-trip-list">
+                  {shown.map((req) => {
+                    const isMine = (req.passengerId ?? req.passenger_id) === myId;
+                    const joined = (req.passengers ?? []).some((p) => (p.passengerId ?? p.passenger_id ?? p.id) === myId);
+                    return (
+                      <article key={req.id} className="card">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="min-w-0 font-medium">
+                            {req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}
+                          </p>
+                          <span className="badge shrink-0">{req.status ?? "open"}</span>
+                        </div>
+                        <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
+                          {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"} ·{" "}
+                          {t("req.riders", { n: (req.passengers ?? []).length || req.passengerCount || 1 })}
+                        </p>
+                        <p className="mt-2 text-sm">
+                          {t("req.estimated")}: <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>
+                          {(req.prepaidAmount ?? req.prepaid_amount)
+                            ? ` · ${t("req.prepaid", { amount: fmtMMK(req.prepaidAmount ?? req.prepaid_amount) })}`
+                            : ""}
+                        </p>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {!isMine && !joined && req.status === "open" ? (
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                setJoining(req);
+                                setJoinError("");
+                                setJoinStart(null);
+                                setJoinEnd(null);
+                                setJoinStartLabel("");
+                                setJoinEndLabel("");
+                              }}
+                            >
+                              {t("req.join")}
+                            </button>
+                          ) : null}
+                          {joined && !isMine ? (
+                            <button type="button" className="btn-outline" onClick={() => leaveRequest(req.id)}>
+                              {t("req.leave")}
+                            </button>
+                          ) : null}
+                          {isMine ? (
+                            <button type="button" className="btn-outline" onClick={() => cancelRequest(req.id)}>
+                              {t("req.cancelReq")}
+                            </button>
+                          ) : null}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
 
-      {joining ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={t("req.joinTitle")}>
-          <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg font-medium">{t("req.joinTitle")}</h2>
-              <button type="button" onClick={() => setJoining(null)} aria-label={t("common.close")} className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
-            </div>
-            <p className="mt-2 text-sm">{joining.startLabel ?? joining.start_label} → {joining.endLabel ?? joining.end_label}</p>
-            <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">{t("req.joinEstTotal", { amount: fmtMMK(joining.estimatedPrice ?? joining.estimated_price), n: (joining.passengers ?? []).length + 1 })}</p>
-            <div className="mt-4 space-y-4">
-              <LocationField id="joinStartLocation" label={t("req.yourPickup")} value={joinStartLabel} onChange={(v) => { setJoinStartLabel(v); setJoinStart(null); }} onSelect={(h: GeocodeHit) => { setJoinStartLabel(h.label); setJoinStart({ lat: h.lat, lng: h.lng }); }} />
-              <LocationField id="joinEndLocation" label={t("req.yourDropoff")} value={joinEndLabel} onChange={(v) => { setJoinEndLabel(v); setJoinEnd(null); }} onSelect={(h: GeocodeHit) => { setJoinEndLabel(h.label); setJoinEnd({ lat: h.lat, lng: h.lng }); }} />
-              <PricePreview start={joinStart} end={joinEnd} passengerCount={(joining.passengers ?? []).length + 1} label={t("req.sharePreview")} />
-              <p className="text-xs text-forest/60 dark:text-mint/60">
-                {t("req.compatNote")}
-              </p>
-              {joinError ? <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{joinError}</p> : null}
-              <div className="flex gap-3">
-                <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setJoining(null)}>{t("common.cancel")}</button>
-                <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={joiningBusy} onClick={joinRequest}>{joiningBusy ? t("req.joining") : t("req.joinBtn")}</button>
+          {joining ? (
+            <div
+              className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("req.joinTitle")}
+            >
+              <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="text-lg font-medium">{t("req.joinTitle")}</h2>
+                  <button
+                    type="button"
+                    onClick={() => setJoining(null)}
+                    aria-label={t("common.close")}
+                    className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"
+                  >
+                    <X aria-hidden className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-2 text-sm">
+                  {joining.startLabel ?? joining.start_label} → {joining.endLabel ?? joining.end_label}
+                </p>
+                <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
+                  {t("req.joinEstTotal", {
+                    amount: fmtMMK(joining.estimatedPrice ?? joining.estimated_price),
+                    n: (joining.passengers ?? []).length + 1,
+                  })}
+                </p>
+                <div className="mt-4 space-y-4">
+                  <LocationField
+                    id="joinStartLocation"
+                    label={t("req.yourPickup")}
+                    value={joinStartLabel}
+                    onChange={(v) => {
+                      setJoinStartLabel(v);
+                      setJoinStart(null);
+                    }}
+                    onSelect={(h: GeocodeHit) => {
+                      setJoinStartLabel(h.label);
+                      setJoinStart({ lat: h.lat, lng: h.lng });
+                    }}
+                  />
+                  <LocationField
+                    id="joinEndLocation"
+                    label={t("req.yourDropoff")}
+                    value={joinEndLabel}
+                    onChange={(v) => {
+                      setJoinEndLabel(v);
+                      setJoinEnd(null);
+                    }}
+                    onSelect={(h: GeocodeHit) => {
+                      setJoinEndLabel(h.label);
+                      setJoinEnd({ lat: h.lat, lng: h.lng });
+                    }}
+                  />
+                  <PricePreview
+                    start={joinStart}
+                    end={joinEnd}
+                    passengerCount={(joining.passengers ?? []).length + 1}
+                    label={t("req.sharePreview")}
+                  />
+                  <p className="text-xs text-forest/60 dark:text-mint/60">{t("req.compatNote")}</p>
+                  {joinError ? (
+                    <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+                      {joinError}
+                    </p>
+                  ) : null}
+                  <div className="flex gap-3">
+                    <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setJoining(null)}>
+                      {t("common.cancel")}
+                    </button>
+                    <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={joiningBusy} onClick={joinRequest}>
+                      {joiningBusy ? t("req.joining") : t("req.joinBtn")}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      ) : null}
-      {bookingOffer ? (
-        <BookingModal
-          ride={bookingOffer}
-          balance={balance}
-          pickup={start}
-          dropoff={end}
-          onClose={() => setBookingOffer(null)}
-          onBooked={() => {
-            setBookingOffer(null);
-            setExistingOffers([]);
-            router.push("/my-rides");
-          }}
-        />
-      ) : null}
+          ) : null}
+          {bookingOffer ? (
+            <BookingModal
+              ride={bookingOffer}
+              balance={balance}
+              pickup={start}
+              dropoff={end}
+              onClose={() => setBookingOffer(null)}
+              onBooked={() => {
+                setBookingOffer(null);
+                setExistingOffers([]);
+                router.push("/my-rides");
+              }}
+            />
+          ) : null}
 
-      {receipt ? (
-        <RequestReceipt
-          receipt={receipt}
-          onViewRequest={() => {
-            setReceipt(null);
-            setTab("mine");
-          }}
-          onClose={() => setReceipt(null)}
-        />
-      ) : null}
+          {receipt ? (
+            <RequestReceipt
+              receipt={receipt}
+              onViewRequest={() => {
+                setReceipt(null);
+                setTab("mine");
+              }}
+              onClose={() => setReceipt(null)}
+            />
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

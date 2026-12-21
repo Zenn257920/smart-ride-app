@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Lang = "en" | "my";
 
@@ -40,10 +40,10 @@ const en: Record<string, string> = {
 
   // Top nav / header
   "nav.dashboard": "Dashboard",
-  "nav.findRide": "Find Ride",
+  "nav.findRide": "Find a ride",
   "nav.drive": "Drive",
   "nav.requests": "Ride Requests",
-  "nav.myRides": "My Rides",
+  "nav.myRides": "My rides",
   "nav.wallet": "Wallet",
   "nav.driverDashboard": "Driver Dashboard",
   "nav.admin": "Admin",
@@ -139,6 +139,29 @@ const en: Record<string, string> = {
   "dash.recentOffers": "Recent offered rides",
 
   // Find a ride / booking screen
+  "plan.city": "Yangon, Myanmar",
+  "plan.now": "Leave now",
+  "plan.seat": "1 seat",
+  "plan.seats": "{n} seats",
+  "plan.swap": "Swap pickup and drop-off",
+  "plan.recent": "Recent places",
+  "plan.popular": "Popular places",
+  "plan.all": "See all",
+  "plan.route": "Available rides",
+  "plan.request": "Start a shared ride",
+  "plan.max": "Max fare",
+  "plan.map": "Open street map",
+  "plan.recenter": "Recenter map",
+  "plan.sample": "Illustrated route",
+  "plan.upcoming": "Upcoming",
+  "plan.past": "Past",
+  "plan.mask": "Hide balance",
+  "plan.show": "Show balance",
+  "plan.same": "Choose a different destination.",
+  "plan.empty": "No places found",
+  "plan.confirmJoin": "Join and pay from your wallet?",
+  "plan.at": "Schedule for later",
+  "plan.match": "Route and fare",
   "find.title": "Find a ride",
   "find.sub": "Search by place or tap the map — we will find drivers on your route.",
   "find.from": "Pickup",
@@ -753,6 +776,29 @@ const my: Record<string, string> = {
   "dash.recentOffers": "မကြာသေးမီက ကမ်းလှမ်းထားသော ခရီးစဉ်များ",
 
   // Find a ride / booking screen
+  "plan.city": "ရန်ကုန်၊ မြန်မာ",
+  "plan.now": "ယခုထွက်မည်",
+  "plan.seat": "၁ ခုံ",
+  "plan.seats": "{n} ခုံ",
+  "plan.swap": "နေရာနှစ်ခု ပြောင်းပါ",
+  "plan.recent": "နောက်ဆုံးရှာခဲ့သည့်နေရာများ",
+  "plan.popular": "လူသွားများသည့်နေရာများ",
+  "plan.all": "အားလုံးကြည့်ရန်",
+  "plan.route": "ရနိုင်သော ခရီးစဉ်များ",
+  "plan.request": "အတူစီးရန် ခရီးစဉ် တောင်းပါ",
+  "plan.max": "အများဆုံး ကားခ",
+  "plan.map": "မြေပုံဖွင့်ပါ",
+  "plan.recenter": "မြေပုံအလယ်ပြန်ထားရန်",
+  "plan.sample": "နမူနာခရီးစဉ်",
+  "plan.upcoming": "လာမည့်ခရီးစဉ်များ",
+  "plan.past": "ပြီးခဲ့သောခရီးစဉ်များ",
+  "plan.mask": "လက်ကျန်ငွေ ဖျောက်ပါ",
+  "plan.show": "လက်ကျန်ငွေ ပြပါ",
+  "plan.same": "အခြားရောက်မည့်နေရာကို ရွေးပါ။",
+  "plan.empty": "နေရာမတွေ့ပါ",
+  "plan.confirmJoin": "ငွေအိတ်မှ ပေး၍ ပါဝင်မလား။",
+  "plan.at": "နောက်မှထွက်မည်",
+  "plan.match": "ခရီးစဉ်နှင့် ကားခ",
   "find.title": "ခရီးစဉ် ရှာပါ",
   "find.sub": "နေရာဖြင့် ရှာပါ သို့မဟုတ် မြေပုံပေါ်တွင် နှိပ်ပါ — သင့်လမ်းကြောင်းတူ ယာဉ်မောင်းများကို ရှာပေးပါမည်။",
   "find.from": "ထွက်မည့်နေရာ",
@@ -1293,7 +1339,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const t = (key: string, vars?: Record<string, string | number>) => {
+  const t = useCallback((key: string, vars?: Record<string, string | number>) => {
     let out = dicts[lang][key] ?? en[key] ?? key;
     if (vars) {
       for (const [k, v] of Object.entries(vars)) {
@@ -1301,7 +1347,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       }
     }
     return out;
-  };
+  }, [lang]);
 
   return (
     <LanguageContext.Provider value={{ lang, setLang, t }}>
@@ -1319,7 +1365,7 @@ export function LanguageToggle() {
   const { lang, setLang, t } = useLanguage();
   return (
     <div
-      className="flex items-center rounded-full bg-white/10 p-0.5"
+      className="flex items-center rounded-full bg-forest/5 p-0.5"
       role="group"
       aria-label={t("nav.language")}
     >
@@ -1330,7 +1376,7 @@ export function LanguageToggle() {
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
           className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-            lang === l ? "bg-mint text-forest" : "text-mint/80 hover:text-white"
+            lang === l ? "bg-mint text-forest" : "hover:text-forest dark:hover:text-mint"
           }`}
         >
           {l === "en" ? "EN" : "မြန်မာ"}

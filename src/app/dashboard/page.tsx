@@ -59,7 +59,7 @@ function DashboardInner() {
         setError(e instanceof Error ? e.message : t("dash.loadError"));
       }
     })();
-  }, [session?.user?.id]);
+  }, [session?.user?.id, t]);
 
   // One account = one role, so the dashboard shows only that role's
   // content. A passenger never sees Offer (and the "become a driver"
@@ -78,12 +78,10 @@ function DashboardInner() {
       bookings
         .filter((b) => b.status !== "cancelled" && b.status !== "completed" && depOf(b) > now)
         .sort((a, b) => depOf(a) - depOf(b))[0] ?? null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bookings],
+    [bookings, now],
   );
   const recentBookings = useMemo(
     () => [...bookings].sort((a, b) => depOf(b) - depOf(a)).slice(0, 4),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [bookings],
   );
   const offerDep = (r: RideLike) => {
@@ -95,12 +93,10 @@ function DashboardInner() {
       offers
         .filter((r) => (r.status === "open" || r.status === "full") && offerDep(r) > now)
         .sort((a, b) => offerDep(a) - offerDep(b))[0] ?? null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [offers],
+    [offers, now],
   );
   const recentOffers = useMemo(
     () => [...offers].sort((a, b) => offerDep(b) - offerDep(a)).slice(0, 4),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [offers],
   );
 
@@ -140,8 +136,8 @@ function DashboardInner() {
   };
 
   return (
-    <div className="page-wrap">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="page-wrap sr-overview">
+      <div className="sr-intro">
         <div>
           <h1 className="page-title">{t("dash.greeting", { name: user?.name ? `, ${user.name}` : "" })}</h1>
           <p className="section-sub">{isDriver ? t("dash.subDriver") : t("dash.subPassenger")}</p>

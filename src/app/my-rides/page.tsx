@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { YangonCover } from "@/components/TripLayout";
+import Link from "next/link";
+import { useSession } from "@/lib/auth-client";
 import AuthGuard from "@/components/AuthGuard";
 import { Banknote, Check, CreditCard, Phone, Star } from "lucide-react";
 import {
@@ -23,9 +26,14 @@ import {
 } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 
-const RideMap = dynamic(() => import("@/components/RideMap"), { ssr: false, loading: () => <div className="flex h-64 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">Loading map…</div> });
+const RideMap = dynamic(() => import("@/components/RideMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-64 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">Loading map…</div>
+  ),
+});
 
-type Tab = "passenger" | "driver";
+type Tab = "upcoming" | "past";
 
 interface LiveTrip {
   rideId: string;
@@ -83,24 +91,36 @@ function LiveTripView({ rideId }: { rideId: string }) {
   if (!live) return <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">{t("rides.liveLoading")}</p>;
 
   const markers = [
-    ...(live.startLat != null && live.startLng != null ? [{ lat: live.startLat, lng: live.startLng, label: live.startLabel ?? "Start", color: "green" as const }] : []),
-    ...(live.endLat != null && live.endLng != null ? [{ lat: live.endLat, lng: live.endLng, label: live.endLabel ?? "End", color: "dark" as const }] : []),
-    ...(live.driverLat != null && live.driverLng != null ? [{ lat: live.driverLat, lng: live.driverLng, label: `${live.driverName ?? "Driver"} (live)`, color: "mint" as const }] : []),
+    ...(live.startLat != null && live.startLng != null
+      ? [{ lat: live.startLat, lng: live.startLng, label: live.startLabel ?? "Start", color: "green" as const }]
+      : []),
+    ...(live.endLat != null && live.endLng != null
+      ? [{ lat: live.endLat, lng: live.endLng, label: live.endLabel ?? "End", color: "dark" as const }]
+      : []),
+    ...(live.driverLat != null && live.driverLng != null
+      ? [{ lat: live.driverLat, lng: live.driverLng, label: `${live.driverName ?? "Driver"} (live)`, color: "mint" as const }]
+      : []),
   ];
-  const center = live.driverLat != null && live.driverLng != null
-    ? { lat: live.driverLat, lng: live.driverLng }
-    : live.startLat != null && live.startLng != null
-      ? { lat: live.startLat, lng: live.startLng }
-      : undefined;
+  const center =
+    live.driverLat != null && live.driverLng != null
+      ? { lat: live.driverLat, lng: live.driverLng }
+      : live.startLat != null && live.startLng != null
+        ? { lat: live.startLat, lng: live.startLng }
+        : undefined;
 
   return (
     <div className="mt-3 rounded-[12px] bg-mint-soft p-3 dark:bg-[#1E1E1E]">
       <p className="text-sm font-medium">
-        {live.tripStatus === "arrived"
-          ? (<><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("rides.driverArrived")}</>)
-          : live.locationFresh
-            ? t("rides.liveOnWay")
-            : t("rides.liveStale")}
+        {live.tripStatus === "arrived" ? (
+          <>
+            <Check aria-hidden className="mr-1 inline h-4 w-4" />
+            {t("rides.driverArrived")}
+          </>
+        ) : live.locationFresh ? (
+          t("rides.liveOnWay")
+        ) : (
+          t("rides.liveStale")
+        )}
       </p>
       {live.driverLocationAt ? (
         <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">
@@ -131,7 +151,9 @@ export default function MyRidesPage() {
 
 function MyRidesInner() {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<Tab>("passenger");
+  const { data: session } = useSession();
+  const isDriver = (session?.user as { user_type?: string })?.user_type === "driver";
+  const [tab, setTab] = useState<Tab>("upcoming");
   const [bookings, setBookings] = useState<BookingLike[]>([]);
   const [offers, setOffers] = useState<RideLike[]>([]);
   const [loading, setLoading] = useState(true);
@@ -194,7 +216,10 @@ function MyRidesInner() {
     if (!cancelTarget) return;
     setError("");
     try {
-      const res = await apiFetch<{ note?: string; refunded?: number }>(`/api/bookings/${cancelTarget.id}/cancel`, { method: "POST", body: JSON.stringify({}) });
+      const res = await apiFetch<{ note?: string; refunded?: number }>(`/api/bookings/${cancelTarget.id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
       // Feature B — a cash booking refunds nothing (nothing was ever
       // taken); the server says so in `note`, so show that instead of
       // the generic "refund back to your wallet" line.
@@ -256,164 +281,251 @@ function MyRidesInner() {
     return (b.ride as RideLike | undefined) ?? null;
   }
 
+  const past = tab === "past";
+  const visibleBookings = bookings.filter((b) => (b.status !== "confirmed" && b.status !== "pending") === past);
+  const visibleOffers = offers.filter((r) => (r.status !== "open" && r.status !== "full") === past);
+
   return (
-    <div className="page-wrap">
-      <h1 className="page-title">{t("rides.title")}</h1>
-      <p className="section-sub">{t("rides.sub")}</p>
+    <div className="sr-workspace sr-secondary">
+      <YangonCover />
+      <section className="sr-panel sr-body sr-trips">
+        <h1 className="page-title">{t("rides.title")}</h1>
 
-      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
-      {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
+        {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
+        {error ? (
+          <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+            {error}
+          </p>
+        ) : null}
 
-      <div className="mt-5 flex gap-2">
-        {(["passenger", "driver"] as const).map((tb) => (
-          <button key={tb} type="button" onClick={() => setTab(tb)} aria-pressed={tab === tb} className={`btn ${tab === tb ? "btn-primary" : "btn-outline"}`}>
-            {tb === "passenger" ? t("rides.passengerTab", { n: bookings.length }) : t("rides.driverTab", { n: offers.length })}
-          </button>
-        ))}
-      </div>
+        <div className="sr-tabs">
+          {(["upcoming", "past"] as const).map((tb) => (
+            <button key={tb} type="button" onClick={() => setTab(tb)} aria-pressed={tab === tb}>
+              {t("plan." + tb)}
+            </button>
+          ))}
+        </div>
 
-      {loading ? (
-        <p className="mt-5 text-sm text-forest/60 dark:text-mint/60">{t("rides.loading")}</p>
-      ) : tab === "passenger" ? (
-        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {bookings.length === 0 ? (
-            <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noBookings")}</p></div>
-          ) : (
-            bookings.map((b) => {
-              const ride = bookingRide(b);
-              const did = (ride?.driverId ?? ride?.driver_id ?? (ride?.driver as { id?: string } | undefined)?.id) as string | undefined;
-              const avg = did ? driverAvg[did] : undefined;
-              const cancellable = b.status === "confirmed";
-              const rateable = b.status === "confirmed" || b.status === "completed";
-              return (
-                <article key={b.id} className="card">
-                  <p className="font-medium">{ride ? `${rideStart(ride)} → ${rideEnd(ride)}` : `Booking ${b.id.slice(0, 8)}`}</p>
-                  <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                    {ride ? `${rideDriverName(ride)} · ${rideCar(ride)} ${ridePlate(ride)} · ${fmtTime(rideTime(ride))}` : fmtTime(b.departureTime ?? b.departure_time)}
-                  </p>
-                  {avg ? <p className="mt-1 text-sm">{t("rides.driverRating")}: <Star aria-hidden className="mr-0.5 inline h-4 w-4 fill-current" />{avg.average.toFixed(1)} {t("rides.ratingsCount", { n: avg.count })}</p> : null}
-                  {/* D3: the driver's phone, shown only for a confirmed /
+        {loading ? (
+          <p className="mt-5 text-sm text-forest/60 dark:text-mint/60">{t("rides.loading")}</p>
+        ) : !isDriver ? (
+          <div className="sr-trip-list">
+            {visibleBookings.length === 0 ? (
+              <div className="card">
+                <p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noBookings")}</p>
+              </div>
+            ) : (
+              visibleBookings.map((b) => {
+                const ride = bookingRide(b);
+                const did = (ride?.driverId ?? ride?.driver_id ?? (ride?.driver as { id?: string } | undefined)?.id) as
+                  | string
+                  | undefined;
+                const avg = did ? driverAvg[did] : undefined;
+                const cancellable = b.status === "confirmed";
+                const rateable = b.status === "confirmed" || b.status === "completed";
+                return (
+                  <article key={b.id} className="card">
+                    <p className="font-medium">{ride ? `${rideStart(ride)} → ${rideEnd(ride)}` : `Booking ${b.id.slice(0, 8)}`}</p>
+                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
+                      {ride
+                        ? `${rideDriverName(ride)} · ${rideCar(ride)} ${ridePlate(ride)} · ${fmtTime(rideTime(ride))}`
+                        : fmtTime(b.departureTime ?? b.departure_time)}
+                    </p>
+                    {avg ? (
+                      <p className="mt-1 text-sm">
+                        {t("rides.driverRating")}: <Star aria-hidden className="mr-0.5 inline h-4 w-4 fill-current" />
+                        {avg.average.toFixed(1)} {t("rides.ratingsCount", { n: avg.count })}
+                      </p>
+                    ) : null}
+                    {/* D3: the driver's phone, shown only for a confirmed /
                       completed booking — the server drops the key
                       otherwise. */}
-                  {ride && rideDriverPhone(ride) ? (
-                    <p className="mt-2 text-sm">
-                      {t("rides.driverPhone")}:{" "}
-                      <a href={`tel:${rideDriverPhone(ride)}`} className="font-medium underline">
-                        <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {rideDriverPhone(ride)}
-                      </a>
-                    </p>
-                  ) : null}
-                  {ride && b.status === "confirmed" ? (
-                    <p className="mt-1 text-sm">{t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(ride), t)}</p>
-                  ) : null}
-                  {/* D4: live tracking while the trip is under way. */}
-                  {ride && b.status === "confirmed" && (rideTripStatus(ride) === "started" || rideTripStatus(ride) === "arrived") ? (
-                    <LiveTripView rideId={ride.id} />
-                  ) : null}
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                    <p>{t("rides.fare")}: {fmtMMK(b.fareShare ?? b.fare_share)}</p>
-                    <p>{t("rides.appFee")}: {fmtMMK(b.appFee ?? b.app_fee)}</p>
-                    <p>{t("rides.total")}: <span className="font-medium">{fmtMMK(b.totalPrice ?? b.total_price)}</span></p>
-                    {/* Feature B — payment badge. Cash is paid to the
+                    {ride && rideDriverPhone(ride) ? (
+                      <p className="mt-2 text-sm">
+                        {t("rides.driverPhone")}:{" "}
+                        <a href={`tel:${rideDriverPhone(ride)}`} className="font-medium underline">
+                          <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {rideDriverPhone(ride)}
+                        </a>
+                      </p>
+                    ) : null}
+                    {ride && b.status === "confirmed" ? (
+                      <p className="mt-1 text-sm">
+                        {t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(ride), t)}
+                      </p>
+                    ) : null}
+                    {/* D4: live tracking while the trip is under way. */}
+                    {ride && b.status === "confirmed" && (rideTripStatus(ride) === "started" || rideTripStatus(ride) === "arrived") ? (
+                      <LiveTripView rideId={ride.id} />
+                    ) : null}
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                      <p>
+                        {t("rides.fare")}: {fmtMMK(b.fareShare ?? b.fare_share)}
+                      </p>
+                      <p>
+                        {t("rides.appFee")}: {fmtMMK(b.appFee ?? b.app_fee)}
+                      </p>
+                      <p>
+                        {t("rides.total")}: <span className="font-medium">{fmtMMK(b.totalPrice ?? b.total_price)}</span>
+                      </p>
+                      {/* Feature B — payment badge. Cash is paid to the
                         driver in person, so the amount to hand over is
                         shown; e-wallet was already paid from the wallet. */}
-                    {(b.paymentMethod ?? b.payment_method) === "cash" ? (
-                      <p className="col-span-2">
-                        <span className="inline-block rounded-full border border-forest/30 bg-mint-soft px-2.5 py-1 text-xs font-medium text-forest dark:border-mint/40 dark:bg-[#1E1E1E] dark:text-mint">
-                          <Banknote aria-hidden className="mr-1 inline h-3.5 w-3.5" />{t("rides.cashPay", { amount: fmtMMK(b.totalPrice ?? b.total_price) })}
-                        </span>
-                      </p>
-                    ) : (
+                      {(b.paymentMethod ?? b.payment_method) === "cash" ? (
+                        <p className="col-span-2">
+                          <span className="inline-block rounded-full border border-forest/30 bg-mint-soft px-2.5 py-1 text-xs font-medium text-forest dark:border-mint/40 dark:bg-[#1E1E1E] dark:text-mint">
+                            <Banknote aria-hidden className="mr-1 inline h-3.5 w-3.5" />
+                            {t("rides.cashPay", { amount: fmtMMK(b.totalPrice ?? b.total_price) })}
+                          </span>
+                        </p>
+                      ) : (
+                        <p>
+                          <span className="inline-block rounded-full bg-mint-soft px-2.5 py-1 text-xs text-forest/70 dark:bg-[#1E1E1E] dark:text-mint/70">
+                            <CreditCard aria-hidden className="mr-1 inline h-3.5 w-3.5" />
+                            {t("rides.walletPaid")}
+                          </span>
+                        </p>
+                      )}
                       <p>
-                        <span className="inline-block rounded-full bg-mint-soft px-2.5 py-1 text-xs text-forest/70 dark:bg-[#1E1E1E] dark:text-mint/70">
-                          <CreditCard aria-hidden className="mr-1 inline h-3.5 w-3.5" />{t("rides.walletPaid")}
-                        </span>
+                        {t("rides.status")}: {b.status ?? "—"}
                       </p>
-                    )}
-                    <p>{t("rides.status")}: {b.status ?? "—"}</p>
-                    <p>{t("rides.seats")}: {b.seats ?? 1}</p>
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {cancellable ? (
-                      <button type="button" className="btn-outline" onClick={() => setCancelTarget(b)}>{t("rides.cancelBooking")}</button>
-                    ) : null}
-                    {rateable ? (
-                      <button type="button" className="btn-primary" onClick={() => { setRatingTarget(b); setRatingMsg(""); }}><Star aria-hidden className="mr-1 inline h-4 w-4 fill-current" />{t("rides.rateDriver")}</button>
-                    ) : null}
-                  </div>
-                </article>
-              );
-            })
-          )}
-        </div>
-      ) : (
-        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {offers.length === 0 ? (
-            <div className="card"><p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noOffers")}</p></div>
-          ) : (
-            offers.map((r) => (
-              <article key={r.id} className="card">
-                <p className="font-medium">{rideStart(r)} → {rideEnd(r)}</p>
-                <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                  {fmtTime(rideTime(r))} · {rideCar(r)} {ridePlate(r)} · {t("rides.status")}: {r.status ?? "—"}
-                </p>
-                {(r.status === "open" || r.status === "full") ? (
-                  <p className="mt-1 text-sm">{t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(r), t)}</p>
-                ) : null}
-                {/* D3: passenger phones — the ?mine=1 response includes
+                      <p>
+                        {t("rides.seats")}: {b.seats ?? 1}
+                      </p>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {cancellable ? (
+                        <button type="button" className="btn-outline" onClick={() => setCancelTarget(b)}>
+                          {t("rides.cancelBooking")}
+                        </button>
+                      ) : null}
+                      {rateable ? (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={() => {
+                            setRatingTarget(b);
+                            setRatingMsg("");
+                          }}
+                        >
+                          <Star aria-hidden className="mr-1 inline h-4 w-4 fill-current" />
+                          {t("rides.rateDriver")}
+                        </button>
+                      ) : null}
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <div className="sr-trip-list">
+            {visibleOffers.length === 0 ? (
+              <div className="card">
+                <p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noOffers")}</p>
+              </div>
+            ) : (
+              visibleOffers.map((r) => (
+                <article key={r.id} className="card">
+                  <p className="font-medium">
+                    {rideStart(r)} → {rideEnd(r)}
+                  </p>
+                  <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
+                    {fmtTime(rideTime(r))} · {rideCar(r)} {ridePlate(r)} · {t("rides.status")}: {r.status ?? "—"}
+                  </p>
+                  {r.status === "open" || r.status === "full" ? (
+                    <p className="mt-1 text-sm">
+                      {t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(r), t)}
+                    </p>
+                  ) : null}
+                  {/* D3: passenger phones — the ?mine=1 response includes
                     them only for the ride's own driver, confirmed
                     bookings only. */}
-                <p className="mt-2 text-sm">
-                  {t("rides.passengers")}: {ridePassengers(r).length ? ridePassengers(r).map((p, i) => (
-                    <span key={p.id ?? i}>
-                      {i > 0 ? ", " : ""}
-                      {p.name}
-                      {p.phone ? (
-                        <>
-                          {" "}
-                          <a href={`tel:${p.phone}`} className="underline"><Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {p.phone}</a>
-                        </>
-                      ) : null}
-                    </span>
-                  )) : t("rides.noneYet")}
-                </p>
-                {(r.status === "open" || r.status === "full") ? (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button type="button" className="btn-primary" onClick={() => completeOffer(r)}>{t("rides.completeRide")}</button>
-                    <button type="button" className="btn-outline" onClick={() => cancelOffer(r)}>{t("rides.cancelRide")}</button>
-                  </div>
-                ) : null}
-                {r.status === "completed" ? (
-                  <p className="mt-2 text-sm font-medium text-forest dark:text-mint"><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("rides.completed")}</p>
-                ) : null}
-              </article>
-            ))
-          )}
-        </div>
-      )}
+                  <p className="mt-2 text-sm">
+                    {t("rides.passengers")}:{" "}
+                    {ridePassengers(r).length
+                      ? ridePassengers(r).map((p, i) => (
+                          <span key={p.id ?? i}>
+                            {i > 0 ? ", " : ""}
+                            {p.name}
+                            {p.phone ? (
+                              <>
+                                {" "}
+                                <a href={`tel:${p.phone}`} className="underline">
+                                  <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {p.phone}
+                                </a>
+                              </>
+                            ) : null}
+                          </span>
+                        ))
+                      : t("rides.noneYet")}
+                  </p>
+                  {r.status === "open" || r.status === "full" ? (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" className="btn-primary" onClick={() => completeOffer(r)}>
+                        {t("rides.completeRide")}
+                      </button>
+                      <button type="button" className="btn-outline" onClick={() => cancelOffer(r)}>
+                        {t("rides.cancelRide")}
+                      </button>
+                    </div>
+                  ) : null}
+                  {r.status === "completed" ? (
+                    <p className="mt-2 text-sm font-medium text-forest dark:text-mint">
+                      <Check aria-hidden className="mr-1 inline h-4 w-4" />
+                      {t("rides.completed")}
+                    </p>
+                  ) : null}
+                </article>
+              ))
+            )}
+          </div>
+        )}
+
+        <Link className="btn-primary w-full mt-5" href={isDriver ? "/offer-ride" : "/find-ride"}>
+          {t(isDriver ? "offer.title" : "find.title")}
+        </Link>
+        {!isDriver && (
+          <Link className="btn-outline w-full mt-3" href="/ride-requests">
+            {t("nav.requests")}
+          </Link>
+        )}
+      </section>
 
       {cancelTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label={t("rides.cancelTitle")}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("rides.cancelTitle")}
+        >
           <div className="card w-full max-w-sm">
             <h2 className="text-lg font-medium">{t("rides.cancelTitle")}</h2>
-            <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">
-              {t("rides.cancelBody")}
-            </p>
+            <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">{t("rides.cancelBody")}</p>
             {(cancelTarget.paymentMethod ?? cancelTarget.payment_method) === "cash" ? (
               <p className="mt-2 text-sm font-medium text-forest dark:text-mint">
-                <Banknote aria-hidden className="mr-1 inline h-4 w-4" />{t("rides.cancelCashNote")}
+                <Banknote aria-hidden className="mr-1 inline h-4 w-4" />
+                {t("rides.cancelCashNote")}
               </p>
             ) : null}
             <div className="mt-5 flex gap-3">
-              <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setCancelTarget(null)}>{t("rides.keepBooking")}</button>
-              <button type="button" className="btn-danger flex-1 py-3.5" onClick={cancelBooking}>{t("rides.confirmCancel")}</button>
+              <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setCancelTarget(null)}>
+                {t("rides.keepBooking")}
+              </button>
+              <button type="button" className="btn-danger flex-1 py-3.5" onClick={cancelBooking}>
+                {t("rides.confirmCancel")}
+              </button>
             </div>
           </div>
         </div>
       ) : null}
 
       {ratingTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label={t("rides.rateTitle")}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("rides.rateTitle")}
+        >
           <div className="card w-full max-w-sm">
             <h2 className="text-lg font-medium">{t("rides.rateTitle")}</h2>
             <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
@@ -421,17 +533,36 @@ function MyRidesInner() {
             </p>
             <div className="mt-4 flex gap-1" role="radiogroup" aria-label="Stars">
               {[1, 2, 3, 4, 5].map((s) => (
-                <button key={s} type="button" aria-label={`${s} star${s === 1 ? "" : "s"}`} aria-pressed={stars === s} onClick={() => setStars(s)} className={`inline-flex items-center justify-center rounded-[8px] px-2 py-1 ${stars >= s ? "text-forest dark:text-mint" : "text-forest/25 dark:text-mint/25"}`}>
+                <button
+                  key={s}
+                  type="button"
+                  aria-label={`${s} star${s === 1 ? "" : "s"}`}
+                  aria-pressed={stars === s}
+                  onClick={() => setStars(s)}
+                  className={`inline-flex items-center justify-center rounded-[8px] px-2 py-1 ${stars >= s ? "text-forest dark:text-mint" : "text-forest/25 dark:text-mint/25"}`}
+                >
                   <Star aria-hidden className="h-6 w-6 fill-current" />
                 </button>
               ))}
             </div>
-            <label htmlFor="ratingComment" className="label mt-4">{t("rides.commentLabel")}</label>
-            <textarea id="ratingComment" className="input min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="How was the ride?" />
+            <label htmlFor="ratingComment" className="label mt-4">
+              {t("rides.commentLabel")}
+            </label>
+            <textarea
+              id="ratingComment"
+              className="input min-h-20"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="How was the ride?"
+            />
             {ratingMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{ratingMsg}</p> : null}
             <div className="mt-5 flex gap-3">
-              <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setRatingTarget(null)}>{t("rides.close")}</button>
-              <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={ratingBusy} onClick={submitRating}>{ratingBusy ? t("rides.saving") : t("rides.saveRating")}</button>
+              <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setRatingTarget(null)}>
+                {t("rides.close")}
+              </button>
+              <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={ratingBusy} onClick={submitRating}>
+                {ratingBusy ? t("rides.saving") : t("rides.saveRating")}
+              </button>
             </div>
           </div>
         </div>

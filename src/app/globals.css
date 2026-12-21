@@ -3,13 +3,13 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  --color-forest: #1e4927;
-  --color-forest-deep: #14351c;
-  --color-forest-soft: #2a5c36;
-  --color-mint: #c5edcb;
-  --color-mint-soft: #e6f6e9;
-  --color-mint-deep: #a8d9b0;
-  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-forest: #09694b;
+  --color-forest-deep: #065338;
+  --color-forest-soft: #124e3d;
+  --color-mint: #caf0d9;
+  --color-mint-soft: #edf6ef;
+  --color-mint-deep: #a9dfbd;
+  --font-sans: Mi, Myanmar, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 html,
@@ -19,7 +19,7 @@ body {
 
 body {
   background-color: #ffffff;
-  color: #1e4927;
+  color: #17241f;
   font-family: var(--font-sans);
 }
 
@@ -38,7 +38,7 @@ html[data-theme="dark"] body {
     @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-forest text-mint hover:bg-forest-deep dark:bg-mint dark:text-forest dark:hover:bg-mint-deep;
+    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-forest text-white hover:bg-forest-deep dark:bg-mint dark:text-forest dark:hover:bg-mint-deep;
   }
   .btn-mint {
     @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-mint text-forest hover:bg-mint-deep;
@@ -53,7 +53,7 @@ html[data-theme="dark"] body {
     @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-red-700 text-white hover:bg-red-800;
   }
   .card {
-    @apply rounded-[20px] bg-white p-5 shadow-[0_2px_16px_rgba(30,73,39,0.08)] dark:bg-[#141414] dark:shadow-none dark:ring-1 dark:ring-mint/10 min-w-0;
+    @apply rounded-[20px] bg-white p-5 shadow-[0_3px_14px_#1f34250a] border border-[#e4e8e4] dark:border-transparent dark:bg-[#141414] dark:shadow-none dark:ring-1 dark:ring-mint/10 min-w-0;
   }
   .input {
     @apply w-full rounded-[12px] border border-forest/20 bg-white px-4 py-3.5 text-sm text-forest placeholder:text-forest/40 outline-none focus:border-forest focus:ring-2 focus:ring-mint dark:border-mint/25 dark:bg-[#1E1E1E] dark:text-mint dark:placeholder:text-mint/40 min-w-0;
@@ -74,10 +74,10 @@ html[data-theme="dark"] body {
     @apply mt-2 text-sm leading-relaxed text-forest/70 dark:text-mint/70 sm:text-base;
   }
   .page-wrap {
-    @apply mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-24;
+    @apply mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-12 md:pt-10;
   }
   .page-title {
-    @apply text-2xl font-medium text-forest dark:text-mint;
+    @apply text-3xl font-bold tracking-tight dark:text-mint;
   }
 }
 

@@ -9,7 +9,7 @@ import { useLanguage } from "@/lib/i18n";
 export default function ResetPasswordPage() {
   const { t } = useLanguage();
   return (
-    <div className="page-wrap max-w-md">
+    <div className="sr-auth page-wrap max-w-md">
       <Suspense
         fallback={
           <div className="card">

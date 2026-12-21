@@ -30,7 +30,7 @@ export default function ThemeToggle() {
       onClick={toggle}
       aria-label={theme === "dark" ? t("theme.toLight") : t("theme.toDark")}
       title={theme === "dark" ? t("theme.light") : t("theme.dark")}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-mint transition-colors hover:bg-white/10"
+      className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-forest/10"
     >
       {theme === "dark" ? (
         <Sun aria-hidden className="h-5 w-5" />

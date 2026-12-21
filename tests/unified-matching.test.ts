@@ -250,8 +250,9 @@ describe("search returns joinable requests (piece 1)", () => {
   });
 
   test("find-ride shows the request section with Join buttons", () => {
-    const page = src("app/find-ride/page.tsx");
-    expect(page).toContain("လမ်းကြောင်းတူ တောင်းဆိုမှုများ");
+    expect(src("app/find-ride/page.tsx")).toContain("<BookRide");
+    const page = src("components/BookRide.tsx");
+    expect(page).toContain('find.similarRequests');
     expect(page).toContain("requestMatches");
     expect(page).toContain("`/api/ride-requests/${req.id}/join`");
   });
@@ -261,8 +262,8 @@ describe("request creation checks offers first (piece 2)", () => {
   test("create form searches offered rides before creating, never blocks", () => {
     const page = src("app/ride-requests/page.tsx");
     expect(page).toContain("/api/rides/search?");
-    expect(page).toContain("ဒီ ride ရှိနေပြီ — Book လုပ်မလား?");
-    expect(page).toContain("Book လုပ်မယ်");
+    expect(page).toContain('req.existingTitle');
+    expect(page).toContain('req.bookBtn');
     // The "create anyway" path skips the check via force=true.
     expect(page).toContain("createRequest(e, true)");
     expect(page).toContain("force = false");
@@ -282,7 +283,7 @@ describe("offer creation shows matching requests (piece 3)", () => {
   test("offer-ride form fetches matching requests and accepts via the existing endpoint", () => {
     const page = src("app/offer-ride/page.tsx");
     expect(page).toContain("/api/ride-requests?");
-    expect(page).toContain("ဒီလမ်းကြောင်းနဲ့ ကိုက်တဲ့ တောင်းဆိုမှုများ");
+    expect(page).toContain('offer.matching');
     expect(page).toContain("`/api/ride-requests/${req.id}/accept`");
   });
 });
@@ -300,8 +301,8 @@ describe("driver pending list sorted by match (piece 4)", () => {
     expect(route).toContain("scorePendingRequests");
     expect(route).toContain("sortPendingByMatch");
     const page = src("app/driver/dashboard/page.tsx");
-    expect(page).toContain("ride နဲ့");
-    expect(page).toContain("% ကိုက်တယ်");
+    expect(page).toContain('driver.matchNote');
+    expect(page).toContain('n: req.matchScore');
     expect(page).toContain("matchedRide");
   });
 });

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { YangonCover } from "@/components/TripLayout";
 import AuthGuard from "@/components/AuthGuard";
 import { apiFetch, asArray, fmtMMK, fmtTime, type WalletTx } from "@/lib/api";
 import { MAX_PROOF_IMAGE_BASE64_CHARS } from "@/lib/payment-settings";
-import { Camera, Check, Hourglass, X } from "lucide-react";
+import { Camera, Check, Hourglass, X, ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Plus } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 
 // Feature A — guided manual top-up (2026-11-23):
@@ -32,6 +33,7 @@ export default function WalletPage() {
 
 function WalletInner() {
   const { t } = useLanguage();
+  const [masked, setMasked] = useState(false);
   const [balance, setBalance] = useState<number | null>(null);
   // D8a: prepayments held for ride requests still 'open' — already out
   // of the spendable balance, shown separately so the user can tell
@@ -159,7 +161,7 @@ function WalletInner() {
         apiFetch<{ balance?: number; heldPrepayments?: number }>("/api/wallet/balance"),
         apiFetch<unknown>("/api/wallet/transactions"),
       ]);
-      setBalance(typeof bal.balance === "number" ? bal.balance : (bal as { data?: { balance?: number } }).data?.balance ?? null);
+      setBalance(typeof bal.balance === "number" ? bal.balance : ((bal as { data?: { balance?: number } }).data?.balance ?? null));
       setHeldPrepayments(typeof bal.heldPrepayments === "number" ? bal.heldPrepayments : 0);
       setTxs(asArray<WalletTx>(list));
     } catch (e) {
@@ -238,78 +240,140 @@ function WalletInner() {
   }
 
   return (
-    <div className="page-wrap">
-      <h1 className="page-title">{t("wallet.title")}</h1>
-      <p className="section-sub">{t("wallet.sub")}</p>
+    <div className="sr-workspace sr-secondary">
+      <YangonCover />
+      <section className="sr-panel sr-body sr-wallet">
+        <h1 className="page-title">{t("wallet.title")}</h1>
 
-      {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
-      {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
-
-      <div className="card mt-5 bg-forest !p-6 text-mint dark:bg-forest">
-        <p className="text-sm text-mint/80">{t("wallet.currentBalance")}</p>
-        <p className="mt-1 text-4xl font-medium">{loading ? "…" : balance != null ? fmtMMK(balance) : "—"}</p>
-        {heldPrepayments > 0 ? (
-          <p className="mt-2 text-sm text-mint/80">
-            <Hourglass aria-hidden className="mr-1 inline h-4 w-4" />{t("wallet.held", { amount: fmtMMK(heldPrepayments) })}
+        {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
+        {error ? (
+          <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+            {error}
           </p>
         ) : null}
-        <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" className="btn-mint" onClick={openTopup}>+ {t("wallet.topup")}</button>
-          <button type="button" className="btn rounded-[12px] border border-mint/60 px-5 py-3.5 text-sm text-mint hover:bg-white/10" onClick={() => { setWithdrawOpen(true); setWithdrawError(""); }}>{t("wallet.withdraw")}</button>
+
+        <div className="sr-balance">
+          <div className="sr-between">
+            {t("wallet.currentBalance")}
+            <button type="button" aria-label={t(masked ? "plan.show" : "plan.mask")} onClick={() => setMasked(!masked)}>
+              {masked ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
+          <p className="mt-1 text-4xl font-medium">{masked ? "••••••" : loading ? "…" : balance != null ? fmtMMK(balance) : "—"}</p>
+          {!masked && heldPrepayments > 0 ? (
+            <p className="mt-2 text-sm text-mint/80">
+              <Hourglass aria-hidden className="mr-1 inline h-4 w-4" />
+              {t("wallet.held", { amount: fmtMMK(heldPrepayments) })}
+            </p>
+          ) : null}
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button type="button" className="btn-mint" onClick={openTopup}>
+              <Plus size={18} />
+              {t("wallet.topup")}
+            </button>
+            <button
+              type="button"
+              className="btn rounded-[12px] border border-mint/60 px-5 py-3.5 text-sm text-mint hover:bg-white/10"
+              onClick={() => {
+                setWithdrawOpen(true);
+                setWithdrawError("");
+              }}
+            >
+              <ArrowUpRight size={18} />
+              {t("wallet.withdraw")}
+            </button>
+          </div>
         </div>
-      </div>
 
-      {pendingTopups.length > 0 ? (
-        <div className="mt-4 rounded-[20px] bg-mint-soft p-4 text-sm dark:bg-[#1E1E1E]">
-          <p className="font-medium"><Hourglass aria-hidden className="mr-1 inline h-4 w-4" />{t("wallet.pendingTopups", { n: pendingTopups.length })}</p>
-          <p className="mt-1 text-forest/70 dark:text-mint/70">{t("wallet.pendingTopupsSub")}</p>
+        {pendingTopups.length > 0 ? (
+          <div className="mt-4 rounded-[20px] bg-mint-soft p-4 text-sm dark:bg-[#1E1E1E]">
+            <p className="font-medium">
+              <Hourglass aria-hidden className="mr-1 inline h-4 w-4" />
+              {t("wallet.pendingTopups", { n: pendingTopups.length })}
+            </p>
+            <p className="mt-1 text-forest/70 dark:text-mint/70">{t("wallet.pendingTopupsSub")}</p>
+          </div>
+        ) : null}
+
+        <h2 className="mt-8 text-lg font-medium text-forest dark:text-mint">{t("wallet.history")}</h2>
+        <div className="mt-3">
+          {txs.length === 0 ? (
+            <p className="text-sm text-forest/60 dark:text-mint/60">{t("wallet.noTx")}</p>
+          ) : (
+            <ul className="divide-y divide-forest/5 dark:divide-mint/5">
+              {txs.map((tx) => {
+                const amount = tx.amount ?? 0;
+                return (
+                  <li key={tx.id} className="flex items-center gap-3 py-3">
+                    <span className="sr-bubble">{amount >= 0 ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium capitalize">{tx.type?.replace(/_/g, " ") ?? t("wallet.txDefault")}</p>
+                      <p className="truncate text-xs text-forest/60 dark:text-mint/60">
+                        {tx.description ?? ""} · {fmtTime(tx.createdAt ?? tx.created_at)}
+                      </p>
+                      {tx.status === "pending" ? <span className="badge mt-1">{t("wallet.pendingBadge")}</span> : null}
+                    </div>
+                    <span
+                      className={`shrink-0 text-sm font-medium ${amount >= 0 ? "text-forest dark:text-mint" : "text-red-700 dark:text-red-300"}`}
+                    >
+                      {amount >= 0 ? "+" : "−"}
+                      {fmtMMK(Math.abs(amount))}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
-      ) : null}
-
-      <h2 className="mt-8 text-lg font-medium text-forest dark:text-mint">{t("wallet.history")}</h2>
-      <div className="card mt-3">
-        {txs.length === 0 ? (
-          <p className="text-sm text-forest/60 dark:text-mint/60">{t("wallet.noTx")}</p>
-        ) : (
-          <ul className="divide-y divide-forest/5 dark:divide-mint/5">
-            {txs.map((tx) => {
-              const amount = tx.amount ?? 0;
-              return (
-                <li key={tx.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium capitalize">{tx.type?.replace(/_/g, " ") ?? t("wallet.txDefault")}</p>
-                    <p className="truncate text-xs text-forest/60 dark:text-mint/60">{tx.description ?? ""} · {fmtTime(tx.createdAt ?? tx.created_at)}</p>
-                    {tx.status === "pending" ? <span className="badge mt-1">{t("wallet.pendingBadge")}</span> : null}
-                  </div>
-                  <span className={`shrink-0 text-sm font-medium ${amount >= 0 ? "text-forest dark:text-mint" : "text-red-700 dark:text-red-300"}`}>
-                    {amount >= 0 ? "+" : "−"}{fmtMMK(Math.abs(amount))}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
+      </section>
       {topupOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={t("wallet.topupTitle")}>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("wallet.topupTitle")}
+        >
           <div className="card max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-lg font-medium">{t("wallet.topupTitle")}</h2>
-              <button type="button" onClick={closeTopup} aria-label={t("common.close")} className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
+              <button
+                type="button"
+                onClick={closeTopup}
+                aria-label={t("common.close")}
+                className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"
+              >
+                <X aria-hidden className="h-4 w-4" />
+              </button>
             </div>
 
             {topupStep === 1 ? (
               <>
                 <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">{t("wallet.step1")}</p>
-                <label htmlFor="topupAmount" className="label mt-4">Amount (MMK, min 1,000)</label>
-                <input id="topupAmount" className="input" type="number" min={1000} step={500} value={topupAmount} onChange={(e) => setTopupAmount(e.target.value)} placeholder="e.g. 10000" />
+                <label htmlFor="topupAmount" className="label mt-4">
+                  Amount (MMK, min 1,000)
+                </label>
+                <input
+                  id="topupAmount"
+                  className="input"
+                  type="number"
+                  min={1000}
+                  step={500}
+                  value={topupAmount}
+                  onChange={(e) => setTopupAmount(e.target.value)}
+                  placeholder="e.g. 10000"
+                />
                 {paySettings === null && !paySettingsError ? (
                   <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">{t("wallet.loadingAccounts")}</p>
                 ) : null}
                 {paySettingsError ? (
-                  <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
-                    {paySettingsError} <button type="button" className="underline" onClick={loadPaySettings}>{t("wallet.retry")}</button>
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200"
+                  >
+                    {paySettingsError}{" "}
+                    <button type="button" className="underline" onClick={loadPaySettings}>
+                      {t("wallet.retry")}
+                    </button>
                   </p>
                 ) : null}
                 <div className="mt-3 grid grid-cols-2 gap-3">
@@ -337,26 +401,51 @@ function WalletInner() {
                           {m}
                         </span>
                         <span className="mt-1 block text-xs text-forest/60 dark:text-mint/60">
-                          {paySettings === null
-                            ? "Mobile payment"
-                            : disabled
-                              ? t("wallet.methodUnavailable")
-                              : "Mobile payment"}
+                          {paySettings === null ? "Mobile payment" : disabled ? t("wallet.methodUnavailable") : "Mobile payment"}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <label htmlFor="topupPhone" className="label mt-4">{t("wallet.yourPhone", { method: topupMethod })}</label>
-                <input id="topupPhone" className="input" type="tel" value={topupPhone} onChange={(e) => setTopupPhone(e.target.value)} placeholder="09xxxxxxxxx" />
-                {topupError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{topupError}</p> : null}
-                <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" disabled={paySettings === null} onClick={() => {
-                  const amount = Number(topupAmount);
-                  if (!amount || amount < 1000) { setTopupError(t("wallet.minTopup")); return; }
-                  if (!isMethodAvailable) { setTopupError(t("wallet.methodUnavailableFull")); return; }
-                  setTopupError("");
-                  setTopupStep(2);
-                }}>{t("wallet.continue")}</button>
+                <label htmlFor="topupPhone" className="label mt-4">
+                  {t("wallet.yourPhone", { method: topupMethod })}
+                </label>
+                <input
+                  id="topupPhone"
+                  className="input"
+                  type="tel"
+                  value={topupPhone}
+                  onChange={(e) => setTopupPhone(e.target.value)}
+                  placeholder="09xxxxxxxxx"
+                />
+                {topupError ? (
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200"
+                  >
+                    {topupError}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn-primary mt-5 w-full py-3.5 text-base"
+                  disabled={paySettings === null}
+                  onClick={() => {
+                    const amount = Number(topupAmount);
+                    if (!amount || amount < 1000) {
+                      setTopupError(t("wallet.minTopup"));
+                      return;
+                    }
+                    if (!isMethodAvailable) {
+                      setTopupError(t("wallet.methodUnavailableFull"));
+                      return;
+                    }
+                    setTopupError("");
+                    setTopupStep(2);
+                  }}
+                >
+                  {t("wallet.continue")}
+                </button>
               </>
             ) : topupStep === 2 ? (
               <>
@@ -366,7 +455,9 @@ function WalletInner() {
                 </p>
                 {receivingAccount ? (
                   <div className="mt-4 rounded-[16px] bg-mint-soft p-4 dark:bg-[#1E1E1E]">
-                    <p className="text-xs text-forest/60 dark:text-mint/60">{t("wallet.receivingAccount", { provider: receivingAccount.provider })}</p>
+                    <p className="text-xs text-forest/60 dark:text-mint/60">
+                      {t("wallet.receivingAccount", { provider: receivingAccount.provider })}
+                    </p>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         id="receivingAccountNumber"
@@ -377,32 +468,77 @@ function WalletInner() {
                         onFocus={(e) => e.target.select()}
                       />
                       <button type="button" className="btn-primary shrink-0 !px-4 !py-2.5 text-sm" onClick={copyAccountNumber}>
-                        {copied ? (<><Check aria-hidden className="mr-1 inline h-4 w-4" />{t("wallet.copied")}</>) : t("wallet.copy")}
+                        {copied ? (
+                          <>
+                            <Check aria-hidden className="mr-1 inline h-4 w-4" />
+                            {t("wallet.copied")}
+                          </>
+                        ) : (
+                          t("wallet.copy")
+                        )}
                       </button>
                     </div>
-                    <p className="mt-2 text-sm">{t("wallet.accountName")}: <strong>{receivingAccount.accountName}</strong></p>
-                    <p className="mt-1 text-sm">{t("wallet.transferAmount")}: <strong>{fmtMMK(Number(topupAmount))}</strong></p>
+                    <p className="mt-2 text-sm">
+                      {t("wallet.accountName")}: <strong>{receivingAccount.accountName}</strong>
+                    </p>
+                    <p className="mt-1 text-sm">
+                      {t("wallet.transferAmount")}: <strong>{fmtMMK(Number(topupAmount))}</strong>
+                    </p>
                   </div>
                 ) : (
-                  <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200"
+                  >
                     {t("wallet.noReceivingAccount")}
                   </p>
                 )}
-                {topupError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{topupError}</p> : null}
+                {topupError ? (
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200"
+                  >
+                    {topupError}
+                  </p>
+                ) : null}
                 <div className="mt-5 flex gap-3">
-                  <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setTopupStep(1)}>{t("wallet.back")}</button>
-                  <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={!receivingAccount} onClick={() => setTopupStep(3)}>{t("wallet.transferred")}</button>
+                  <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setTopupStep(1)}>
+                    {t("wallet.back")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary flex-1 py-3.5 text-base"
+                    disabled={!receivingAccount}
+                    onClick={() => setTopupStep(3)}
+                  >
+                    {t("wallet.transferred")}
+                  </button>
                 </div>
               </>
             ) : topupStep === 3 ? (
               <>
                 <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">{t("wallet.step3")}</p>
                 <dl className="mt-4 space-y-1.5 text-sm">
-                  <div className="flex justify-between"><dt>{t("wallet.amount")}</dt><dd className="font-medium">{fmtMMK(Number(topupAmount))}</dd></div>
-                  <div className="flex justify-between"><dt>{t("wallet.method")}</dt><dd>{topupMethod}</dd></div>
-                  {receivingAccount ? <div className="flex justify-between"><dt>{t("wallet.toAccount")}</dt><dd>{receivingAccount.accountNumber} ({receivingAccount.accountName})</dd></div> : null}
+                  <div className="flex justify-between">
+                    <dt>{t("wallet.amount")}</dt>
+                    <dd className="font-medium">{fmtMMK(Number(topupAmount))}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt>{t("wallet.method")}</dt>
+                    <dd>{topupMethod}</dd>
+                  </div>
+                  {receivingAccount ? (
+                    <div className="flex justify-between">
+                      <dt>{t("wallet.toAccount")}</dt>
+                      <dd>
+                        {receivingAccount.accountNumber} ({receivingAccount.accountName})
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
-                <label htmlFor="topupTxnId" className="label mt-4">{t("wallet.txnIdLabel")}</label>
+                <label htmlFor="topupTxnId" className="label mt-4">
+                  {t("wallet.txnIdLabel")}
+                </label>
                 <input
                   id="topupTxnId"
                   className="input"
@@ -424,13 +560,21 @@ function WalletInner() {
                 {topupProof ? (
                   <div className="mt-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={topupProof} alt="Receipt screenshot preview" className="max-h-48 w-full rounded-[12px] border border-forest/15 object-contain dark:border-mint/15" />
+                    <img
+                      src={topupProof}
+                      alt="Receipt screenshot preview"
+                      className="max-h-48 w-full rounded-[12px] border border-forest/15 object-contain dark:border-mint/15"
+                    />
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <p className="truncate text-xs text-forest/60 dark:text-mint/60">{topupProofName}</p>
                       <button
                         type="button"
                         className="shrink-0 text-xs text-red-700 underline dark:text-red-300"
-                        onClick={() => { setTopupProof(""); setTopupProofName(""); if (proofInputRef.current) proofInputRef.current.value = ""; }}
+                        onClick={() => {
+                          setTopupProof("");
+                          setTopupProofName("");
+                          if (proofInputRef.current) proofInputRef.current.value = "";
+                        }}
                       >
                         {t("wallet.removeProof")}
                       </button>
@@ -438,13 +582,25 @@ function WalletInner() {
                   </div>
                 ) : (
                   <button type="button" className="btn-outline mt-2 w-full py-3.5" onClick={() => proofInputRef.current?.click()}>
-                    <Camera aria-hidden className="mr-1.5 inline h-4 w-4" />{t("wallet.chooseProof")}
+                    <Camera aria-hidden className="mr-1.5 inline h-4 w-4" />
+                    {t("wallet.chooseProof")}
                   </button>
                 )}
-                {topupError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{topupError}</p> : null}
+                {topupError ? (
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200"
+                  >
+                    {topupError}
+                  </p>
+                ) : null}
                 <div className="mt-5 flex gap-3">
-                  <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setTopupStep(2)}>{t("wallet.back")}</button>
-                  <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={topupBusy} onClick={submitTopup}>{topupBusy ? t("wallet.submitting") : t("wallet.submitTopup")}</button>
+                  <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setTopupStep(2)}>
+                    {t("wallet.back")}
+                  </button>
+                  <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={topupBusy} onClick={submitTopup}>
+                    {topupBusy ? t("wallet.submitting") : t("wallet.submitTopup")}
+                  </button>
                 </div>
               </>
             ) : (
@@ -454,7 +610,9 @@ function WalletInner() {
                 <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
                   {t("wallet.topupDoneBody", { amount: fmtMMK(Number(topupAmount)), method: topupMethod })}
                 </p>
-                <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" onClick={closeTopup}>{t("wallet.done")}</button>
+                <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" onClick={closeTopup}>
+                  {t("wallet.done")}
+                </button>
               </>
             )}
           </div>
@@ -462,17 +620,48 @@ function WalletInner() {
       ) : null}
 
       {withdrawOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4" role="dialog" aria-modal="true" aria-label={t("wallet.withdrawTitle")}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("wallet.withdrawTitle")}
+        >
           <div className="card w-full max-w-sm">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-lg font-medium">{t("wallet.withdrawTitle")}</h2>
-              <button type="button" onClick={() => setWithdrawOpen(false)} aria-label={t("common.close")} className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"><X aria-hidden className="h-4 w-4" /></button>
+              <button
+                type="button"
+                onClick={() => setWithdrawOpen(false)}
+                aria-label={t("common.close")}
+                className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"
+              >
+                <X aria-hidden className="h-4 w-4" />
+              </button>
             </div>
-            <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">{t("wallet.available")}: {balance != null ? fmtMMK(balance) : "—"}</p>
-            <label htmlFor="withdrawAmount" className="label mt-4">Amount (MMK, min 1,000)</label>
-            <input id="withdrawAmount" className="input" type="number" min={1000} step={500} value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} placeholder="e.g. 5000" />
-            {withdrawError ? <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{withdrawError}</p> : null}
-            <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" disabled={withdrawBusy} onClick={submitWithdraw}>{withdrawBusy ? t("wallet.withdrawing") : t("wallet.withdrawBtn")}</button>
+            <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
+              {t("wallet.available")}: {balance != null ? fmtMMK(balance) : "—"}
+            </p>
+            <label htmlFor="withdrawAmount" className="label mt-4">
+              Amount (MMK, min 1,000)
+            </label>
+            <input
+              id="withdrawAmount"
+              className="input"
+              type="number"
+              min={1000}
+              step={500}
+              value={withdrawAmount}
+              onChange={(e) => setWithdrawAmount(e.target.value)}
+              placeholder="e.g. 5000"
+            />
+            {withdrawError ? (
+              <p role="alert" className="mt-3 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
+                {withdrawError}
+              </p>
+            ) : null}
+            <button type="button" className="btn-primary mt-5 w-full py-3.5 text-base" disabled={withdrawBusy} onClick={submitWithdraw}>
+              {withdrawBusy ? t("wallet.withdrawing") : t("wallet.withdrawBtn")}
+            </button>
           </div>
         </div>
       ) : null}

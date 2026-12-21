@@ -94,6 +94,7 @@ interface FeeSummary {
  */
 export default function AdminPage() {
   const router = useRouter();
+  const [section, setSection] = useState("Overview");
   const [topups, setTopups] = useState<Topup[]>([]);
   const [drivers, setDrivers] = useState<DriverRow[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
@@ -210,14 +211,25 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="page-wrap">
-      <h1 className="page-title">Admin</h1>
-      <p className="section-sub">Confirm top-ups, verify drivers, and view the wallet ledger.</p>
+    <div className="page-wrap sr-operations">
+      <h1 className="page-title">Operations</h1>
+      <nav className="sr-tabs" aria-label="Admin sections">
+        {["Overview", "Reviews", "Ledger", "Payment settings"].map(name => (
+          <button type="button" key={name} aria-pressed={name === section} onClick={() => setSection(name)}>{name}</button>
+        ))}
+      </nav>
+      {section === "Overview" && (
+        <div className="sr-metrics">
+          <div className="sr-balance">App fee balance<strong>{fmtMMK(fees?.balance)}</strong></div>
+          <button onClick={() => setSection("Reviews")}>Pending top-ups<strong>{topups.length}</strong></button>
+          <button onClick={() => setSection("Reviews")}>Unverified drivers<strong>{drivers.filter(driver => !driver.verified).length}</strong></button>
+        </div>
+      )}
 
       {notice ? <p className="mt-4 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{notice}</p> : null}
       {error ? <p role="alert" className="mt-4 rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
 
-      <section className="mt-6">
+      <section className="mt-6" hidden={section !== "Payment settings"}>
         <h2 className="text-lg font-medium">Payment settings</h2>
         <p className="section-sub">Receiving accounts users send their top-up money to. Until an account is saved here, that provider shows as unavailable in the wallet top-up flow. Disable a provider to take it offline without deleting its details.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -272,15 +284,15 @@ export default function AdminPage() {
         </div>
       </section>
 
-      <section className="mt-10">
+      <section className="mt-6" hidden={section !== "Overview"}>
         <h2 className="text-lg font-medium">App fees</h2>
         <p className="section-sub">The 5% app fee on e-wallet rides, collected into the admin wallet when the driver is paid and given back when a ride is cancelled or repriced. Cash rides pay no fee.</p>
         {fees ? (
           <>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="card">
-                <p className="text-sm text-forest/60 dark:text-mint/60">Balance</p>
-                <p className="mt-1 text-xl font-semibold">{fmtMMK(fees.balance)}</p>
+                <p className="text-sm text-forest/60 dark:text-mint/60">Transactions</p>
+                <p className="mt-1 text-xl font-semibold">{fees.count}</p>
               </div>
               <div className="card">
                 <p className="text-sm text-forest/60 dark:text-mint/60">Collected</p>
@@ -323,7 +335,7 @@ export default function AdminPage() {
         )}
       </section>
 
-      <section className="mt-10">
+      <section className="mt-6" hidden={section !== "Reviews"}>
         <h2 className="text-lg font-medium">Pending top-ups ({topups.length})</h2>
         <p className="section-sub">Confirming a top-up credits the passenger&apos;s wallet exactly once. A confirmed top-up cannot be confirmed again.</p>
         {topups.length === 0 ? (
@@ -377,7 +389,7 @@ export default function AdminPage() {
         )}
       </section>
 
-      <section className="mt-10">
+      <section className="mt-6" hidden={section !== "Reviews"}>
         <h2 className="text-lg font-medium">Drivers ({drivers.length})</h2>
         <p className="section-sub">Verify a driver after checking their licence/NRC. Unverified drivers see &ldquo;Not verified yet&rdquo;.</p>
         {drivers.length === 0 ? (
@@ -418,7 +430,7 @@ export default function AdminPage() {
         )}
       </section>
 
-      <section className="mt-10">
+      <section className="mt-6" hidden={section !== "Ledger"}>
         <h2 className="text-lg font-medium">Ledger (latest {ledger.length})</h2>
         <p className="section-sub">Recent wallet transactions. Balance = sum of completed rows; pending top-ups do not count yet.</p>
         {ledger.length === 0 ? (

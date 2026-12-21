@@ -105,8 +105,11 @@ describe("auto-geocode is wired into the submit paths", () => {
   });
 
   test("find-ride still auto-geocodes typed labels (no regression)", () => {
-    const f = src("app/find-ride/page.tsx");
-    expect(f).toContain("geocode(startLabel");
-    expect(f).toContain("geocode(endLabel");
+    expect(src("app/find-ride/page.tsx")).toContain("<BookRide");
+    expect(src("components/BookRide.tsx")).toContain("<PlacePicker");
+    const picker = src("components/PlacePicker.tsx");
+    expect(picker).toContain("await geocode(q)");
+    expect(picker).toContain("onSelect(hits[0])");
+    expect(picker).toContain("YANGON_PLACES.filter");
   });
 });

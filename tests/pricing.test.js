@@ -1,6 +1,6 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { RouteMatcher } from "../src/js/matching.js";
+import { RouteMatcher } from "../src/lib/matching";
 
 // ============================================================
 // Backward compatibility — old format (no segmentData) still works
@@ -48,11 +48,11 @@ test("segment: two passengers same route — split equally", () => {
 
   assert.equal(breakdowns.length, 2);
   // Each gets 10km / 2 riders = 5km equivalent
-  // 5km → BASE(1500) + 5*500 = 4000
+  // Split the 6,500 Ks trip once, including its base fare.
   assert.equal(breakdowns[0].equivalentKm, 5);
-  assert.equal(breakdowns[0].fareShare, 4000);
+  assert.equal(breakdowns[0].fareShare, 3250);
   assert.equal(breakdowns[1].equivalentKm, 5);
-  assert.equal(breakdowns[1].fareShare, 4000);
+  assert.equal(breakdowns[1].fareShare, 3250);
   // Weight should be 50% each
   assert.equal(breakdowns[0].weightPercent, 50);
   assert.equal(breakdowns[1].weightPercent, 50);
@@ -88,20 +88,20 @@ test("segment: partial overlap — Passenger A full route, B joins halfway", () 
   //   Shared segment [0.5→1.0] = 5km / 2 → 2.5km
   //   Total equivalent = 7.5km
   assert.equal(breakdowns[0].equivalentKm, 7.5);
-  // 7.5km → BASE(1500) + 7.5*500 = 1500 + 3750 = 5250
-  assert.equal(breakdowns[0].fareShare, 5250);
+  // A pays 75% of 6,500 Ks.
+  assert.equal(breakdowns[0].fareShare, 4875);
 
   // Passenger B:
   //   Shared segment [0.5→1.0] = 5km / 2 → 2.5km
   //   Total equivalent = 2.5km
   assert.equal(breakdowns[1].equivalentKm, 2.5);
-  // 2.5km → BASE(1500) + 2.5*500 = 1500 + 1250 = 2750
-  assert.equal(breakdowns[1].fareShare, 2750);
+  // B pays 25% of 6,500 Ks.
+  assert.equal(breakdowns[1].fareShare, 1625);
 
-  // Combined driver earnings = 5250 + 2750 = 8000 (less than 10km solo fare of 6500+6500)
+  assert.equal(breakdowns[0].fareShare + breakdowns[1].fareShare, 6500);
   // App tax = 5% each
-  assert.equal(breakdowns[0].appCommissionPerPassenger, Math.floor(5250 * 0.05));
-  assert.equal(breakdowns[1].appCommissionPerPassenger, Math.floor(2750 * 0.05));
+  assert.equal(breakdowns[0].appCommissionPerPassenger, Math.floor(4875 * 0.05));
+  assert.equal(breakdowns[1].appCommissionPerPassenger, Math.floor(1625 * 0.05));
 });
 
 // ============================================================

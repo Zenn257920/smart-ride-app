@@ -80,14 +80,14 @@ export default function AdminLoginPage() {
 
   if (checking) {
     return (
-      <div className="page-wrap max-w-md">
+      <div className="sr-auth page-wrap max-w-md">
         <p className="text-sm text-forest/60 dark:text-mint/60">{t("admin.checking")}</p>
       </div>
     );
   }
 
   return (
-    <div className="page-wrap max-w-md">
+    <div className="sr-auth page-wrap max-w-md">
       <div className="card">
         <h1 className="page-title">{t("admin.loginTitle")}</h1>
         <p className="section-sub">{t("admin.loginSub")}</p>

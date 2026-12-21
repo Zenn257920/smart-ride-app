@@ -202,20 +202,11 @@ describe("role-branched navigation", () => {
 
   test("bottom nav: passenger gets Request, driver gets Offer + Driver", () => {
     const bottom = src("components/BottomNav.tsx");
-    expect(hrefsOf(bottom, "PASSENGER_ITEMS")).toEqual([
-      "/dashboard",
-      "/find-ride",
-      "/ride-requests",
-      "/my-rides",
-      "/wallet",
-    ]);
-    expect(hrefsOf(bottom, "DRIVER_ITEMS")).toEqual([
-      "/dashboard",
-      "/offer-ride",
-      "/driver/dashboard",
-      "/my-rides",
-      "/wallet",
-    ]);
+    // Both layouts use the same role-checked list. Secondary actions live
+    // in the account menu so only the three main tabs need bottom space.
+    expect(bottom).toContain('mainLinks(user?.user_type === "driver", !!user)');
+    expect(bottom).toContain("links.filter(item => !item.menu)");
+    expect(src("components/Nav.tsx")).toContain("driver ? DRIVER_LINKS : PASSENGER_LINKS");
   });
 
   test("dashboard cards are role-filtered and the become-a-driver card is gone", () => {
@@ -245,9 +236,9 @@ describe("role-branched navigation", () => {
 
   test("register page offers the role choice", () => {
     const r = src("app/register/page.tsx");
-    expect(r).toContain("အကောင့် အမျိုးအစား");
-    expect(r).toContain("ခရီးသည်");
-    expect(r).toContain("ယာဉ်မောင်း");
+    expect(r).toContain('t("reg.accountType")');
+    expect(r).toContain('t("reg.passenger")');
+    expect(r).toContain('t("reg.driver")');
     expect(r).toContain('"/driver/register"');
   });
 });

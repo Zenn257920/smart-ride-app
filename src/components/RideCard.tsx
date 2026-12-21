@@ -19,11 +19,12 @@ import {
   rideTotal,
   type RideLike,
 } from "@/lib/api";
-import { Phone } from "lucide-react";
+import { Phone, CarFront } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 
 interface RideCardProps {
   ride: RideLike;
+  quantity?: number;
   selected?: boolean;
   onSelect?: (ride: RideLike) => void;
   onBook?: (ride: RideLike) => void;
@@ -36,7 +37,7 @@ interface RideCardProps {
  * route as a visual timeline on the left, driver + car + plate as one
  * row, and one big Book button. Same data and same APIs as before.
  */
-export default function RideCard({ ride, selected, onSelect, onBook, showMatch = true }: RideCardProps) {
+export default function RideCard({ ride, quantity = 1, selected, onSelect, onBook, showMatch = true }: RideCardProps) {
   const { t } = useLanguage();
   const match = rideMatch(ride);
   const total = rideTotal(ride);
@@ -47,6 +48,25 @@ export default function RideCard({ ride, selected, onSelect, onBook, showMatch =
   const passengers = ridePassengers(ride);
   const dist = rideDistance(ride);
   const driverName = rideDriverName(ride);
+
+  if (onBook) {
+    return (
+      <article className="sr-match">
+        <button type="button" className="sr-row" aria-expanded={selected} onClick={() => onSelect?.(ride)}>
+          <span className="sr-bubble"><CarFront size={23} /></span>
+          <span>{rideCar(ride) || driverName}<small>{driverName} · {fmtTime(rideTime(ride))}</small></span>
+          <span>{total == null ? "—" : fmtMMK(total * quantity)}<small>{seats != null && t("card.seatsLeft",{n:seats})}</small></span>
+        </button>
+        {selected && <div className="sr-match-details">
+          <p>{rideStart(ride)} → {rideEnd(ride)}</p>
+          {showMatch && match != null && <span>{t("card.match",{ n:Math.round(match) })}</span>}
+          {ridePlate(ride) && <p>{ridePlate(ride)}</p>}
+          {ride.savings != null && Number(ride.savings) > 0 && <p>{t("card.youSave")} · {fmtMMK(Number(ride.savings) * quantity)}</p>}
+          <button type="button" className="btn-primary mt-3 w-full" onClick={() => onBook(ride)}>{t("card.book")}</button>
+        </div>}
+      </article>
+    );
+  }
 
   return (
     <article
@@ -135,18 +155,7 @@ export default function RideCard({ ride, selected, onSelect, onBook, showMatch =
           {fare != null ? <p>{t("card.fareShare")}: <span className="font-medium text-forest dark:text-mint">{fmtMMK(fare)}</span></p> : null}
           {fee != null ? <p>{t("card.appFee")}: {fmtMMK(fee)}</p> : null}
         </div>
-        {onBook ? (
-          <button
-            type="button"
-            className="btn-primary w-full py-3.5 text-base sm:w-auto"
-            onClick={(e) => {
-              e.stopPropagation();
-              onBook(ride);
-            }}
-          >
-            {t("card.book")}
-          </button>
-        ) : null}
+
       </div>
     </article>
   );

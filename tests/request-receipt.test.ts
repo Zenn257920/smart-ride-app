@@ -180,7 +180,7 @@ describe("expiry refunds every member in full exactly once", () => {
 
 describe("receipt wiring", () => {
   test("both join entry points render the receipt from the response + fresh balance", () => {
-    for (const page of ["app/find-ride/page.tsx", "app/ride-requests/page.tsx"]) {
+    for (const page of ["components/BookRide.tsx", "app/ride-requests/page.tsx"]) {
       const s = src(page);
       expect(s).toContain("RequestReceipt");
       expect(s).toContain('buildRequestReceipt("join"');
@@ -208,7 +208,9 @@ describe("receipt wiring", () => {
     const page = src("app/ride-requests/page.tsx");
     expect(page).toContain("data.refunded");
     expect(page).toContain("totalRefunded");
-    expect(page).toContain("ပြန်အမ်းပါမည်");
+    expect(page).toContain('t("req.leftRefund", { amount: fmtMMK(refunded) })');
+    expect(page).toContain('t("req.cancelledRefund"');
+    expect(src("lib/i18n.tsx")).toContain("ပြန်အမ်းပါမည်");
     const cancel = src("app/api/ride-requests/[id]/cancel/route.ts");
     expect(cancel).toContain("refunded,");
     const leave = src("app/api/ride-requests/[id]/leave/route.ts");
@@ -222,9 +224,13 @@ describe("receipt wiring", () => {
     expect(comp).toContain("fmtMMK(receipt.totalPaid)");
     expect(comp).toContain("fmtMMK(receipt.balanceBefore)");
     expect(comp).toContain("fmtMMK(receipt.balanceAfter)");
-    expect(comp).toContain("ယာဉ်မောင်း လက်ခံဖို့ စောင့်နေပါတယ်");
-    expect(comp).toContain("ပြန်အမ်းပါမည်");
-    expect(comp).toContain("တောင်းဆိုမှု ကြည့်မယ်");
+    for (const key of ["receipt.waiting", "receipt.note2", "receipt.viewRequest"]) {
+      expect(comp).toContain(`t("${key}")`);
+    }
+    const copy = src("lib/i18n.tsx");
+    expect(copy).toContain("ယာဉ်မောင်း လက်ခံဖို့ စောင့်နေပါတယ်");
+    expect(copy).toContain("ပြန်အမ်းပါမည်");
+    expect(copy).toContain("တောင်းဆိုမှု ကြည့်မယ်");
     expect(comp).not.toContain("passengerPhone");
     expect(comp).not.toContain("Phone");
   });

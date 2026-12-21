@@ -21,7 +21,7 @@
  * client config (project smart-ride-91736) — safe to embed; keep it
  * in sync with src/lib/push-client.ts (FIREBASE_CONFIG).
  */
-const STATIC_CACHE = "sharedride-static-v1";
+const STATIC_CACHE = "sharedride-static-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -43,7 +43,7 @@ function isStaticAsset(url) {
   return (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/fonts/") ||
-    url.pathname === "/logo.png" ||
+    ["/logo.png", "/brand.svg", "/avatar.svg", "/yangon.svg", "/yangon-route.svg"].includes(url.pathname) ||
     url.pathname.startsWith("/icon-") ||
     url.pathname === "/manifest.webmanifest"
   );

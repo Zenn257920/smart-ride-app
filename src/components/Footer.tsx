@@ -20,14 +20,19 @@ export default function Footer() {
   const user = session?.user;
 
   if (pathname?.startsWith("/admin")) return null;
-  if (user) return null;
+  if (user || pathname === "/") return null;
 
   return (
     <footer className="border-t border-forest/10 bg-white dark:border-mint/10 dark:bg-[#0A0A0A]">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-forest/60 sm:px-6 dark:text-mint/60">
         <span>{t("footer.rights")}</span>
+        <div className="flex flex-wrap gap-4">
+          <Link href="/find-ride">{t("nav.findRide")}</Link>
+          <Link href="/offer-ride">{t("nav.drive")}</Link>
+          <Link href="/ride-requests">{t("nav.requests")}</Link>
+        </div>
         <span className="flex items-center gap-3">
-          {!isPending ? (
+          {!isPending && !user ? (
             <Link href="/admin/login" className="hover:text-forest dark:hover:text-mint">
               {t("footer.admin")}
             </Link>

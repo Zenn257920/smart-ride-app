@@ -48,13 +48,19 @@ describe("parseAdminEnv — create-admin refuses to run without env", () => {
 
   test("bad email shape → error, nothing to run", () => {
     expect(() =>
-      parseAdminEnv({ ADMIN_EMAIL: "not-an-email", ADMIN_PASSWORD: "some-password" }),
+      parseAdminEnv({
+        ADMIN_EMAIL: "not-an-email",
+        ADMIN_PASSWORD: "some-password",
+      }),
     ).toThrow(/not a valid email/);
   });
 
   test("password shorter than Better Auth's 6-char minimum → error", () => {
     expect(() =>
-      parseAdminEnv({ ADMIN_EMAIL: "admin@example.com", ADMIN_PASSWORD: "abc" }),
+      parseAdminEnv({
+        ADMIN_EMAIL: "admin@example.com",
+        ADMIN_PASSWORD: "abc",
+      }),
     ).toThrow(/at least 6 characters/);
   });
 
@@ -94,14 +100,22 @@ describe("Better Auth duplicate rejection — the signup backstop", () => {
   test("first sign-up succeeds, second with the same email is rejected", async () => {
     const auth = testAuth();
     const first = await auth.api.signUpEmail({
-      body: { email: "admin@example.com", password: "admin-pass-1", name: "Admin" },
+      body: {
+        email: "admin@example.com",
+        password: "admin-pass-1",
+        name: "Admin",
+      },
       headers: new Headers(),
     });
     expect(first?.user?.email).toBe("admin@example.com");
 
     await expect(
       auth.api.signUpEmail({
-        body: { email: "admin@example.com", password: "attacker-pass", name: "Attacker" },
+        body: {
+          email: "admin@example.com",
+          password: "attacker-pass",
+          name: "Attacker",
+        },
         headers: new Headers(),
       }),
     ).rejects.toThrow(/User already exists. Use another email./);
@@ -110,12 +124,20 @@ describe("Better Auth duplicate rejection — the signup backstop", () => {
   test("duplicate check is case-insensitive (no squatting via casing)", async () => {
     const auth = testAuth();
     await auth.api.signUpEmail({
-      body: { email: "Admin@Example.com", password: "admin-pass-1", name: "Admin" },
+      body: {
+        email: "Admin@Example.com",
+        password: "admin-pass-1",
+        name: "Admin",
+      },
       headers: new Headers(),
     });
     await expect(
       auth.api.signUpEmail({
-        body: { email: "admin@example.com", password: "attacker-pass", name: "Attacker" },
+        body: {
+          email: "admin@example.com",
+          password: "attacker-pass",
+          name: "Attacker",
+        },
         headers: new Headers(),
       }),
     ).rejects.toThrow(/User already exists. Use another email./);
@@ -124,17 +146,29 @@ describe("Better Auth duplicate rejection — the signup backstop", () => {
   test("a different email still signs up fine after a rejection", async () => {
     const auth = testAuth();
     await auth.api.signUpEmail({
-      body: { email: "admin@example.com", password: "admin-pass-1", name: "Admin" },
+      body: {
+        email: "admin@example.com",
+        password: "admin-pass-1",
+        name: "Admin",
+      },
       headers: new Headers(),
     });
     await expect(
       auth.api.signUpEmail({
-        body: { email: "admin@example.com", password: "attacker-pass", name: "Attacker" },
+        body: {
+          email: "admin@example.com",
+          password: "attacker-pass",
+          name: "Attacker",
+        },
         headers: new Headers(),
       }),
     ).rejects.toThrow(/User already exists. Use another email./);
     const other = await auth.api.signUpEmail({
-      body: { email: "other@example.com", password: "other-pass-1", name: "Other" },
+      body: {
+        email: "other@example.com",
+        password: "other-pass-1",
+        name: "Other",
+      },
       headers: new Headers(),
     });
     expect(other?.user?.email).toBe("other@example.com");

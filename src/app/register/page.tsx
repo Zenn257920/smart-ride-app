@@ -125,7 +125,7 @@ export default function RegisterPage() {
       });
       // Drivers complete their vehicle profile next; passengers go
       // straight to their dashboard.
-      router.push(role === "driver" ? "/driver/register" : "/dashboard");
+      router.push(role === "driver" ? "/driver/register" : "/");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("reg.signupFail"));
@@ -135,7 +135,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="page-wrap max-w-md">
+    <div className="sr-auth page-wrap max-w-md">
       <div className="card">
         <h1 className="page-title">{t("reg.title")}</h1>
         <p className="section-sub">{t("reg.sub")}</p>
