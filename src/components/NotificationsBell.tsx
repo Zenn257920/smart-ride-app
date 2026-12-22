@@ -1,8 +1,8 @@
 "use client";
 
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, asArray, fmtTime, type NotificationLike } from "@/lib/api";
-import { onForegroundPush } from "@/lib/push-client";
 import { Bell } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import PushEnableButton from "@/components/PushEnableButton";
@@ -15,26 +15,15 @@ export default function NotificationsBell() {
 
   const unread = items.filter((n) => !n.read).length;
 
-  async function load() {
+  // A slow fallback covers browsers without push and missed deliveries.
+  const load = useAutoRefresh(async () => {
     try {
       const data = await apiFetch<unknown>("/api/notifications");
       setItems(asArray<NotificationLike>(data));
     } catch {
       /* bell stays quiet when the endpoint is unavailable */
     }
-  }
-
-  useEffect(() => {
-    load();
-    const t = setInterval(load, 30000);
-    // A push that arrives while the app is open reloads the list
-    // immediately instead of waiting for the next 30s poll.
-    const stopPush = onForegroundPush(load);
-    return () => {
-      clearInterval(t);
-      stopPush();
-    };
-  }, []);
+  }, 120_000);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {

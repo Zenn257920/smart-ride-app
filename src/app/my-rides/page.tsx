@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { YangonCover } from "@/components/TripLayout";
 import Link from "next/link";
@@ -65,27 +66,16 @@ function LiveTripView({ rideId }: { rideId: string }) {
   const [live, setLive] = useState<LiveTrip | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const d = await apiFetch<LiveTrip>(`/api/rides/${rideId}/live`);
-        if (!cancelled) {
-          setLive(d);
-          setError("");
-        }
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : t("rides.liveUnavailable"));
-      }
+  useAutoRefresh(async (trigger) => {
+    if (trigger === "fallback" && live && (live.tripStatus !== "started" || !["open", "full"].includes(live.status))) return;
+    try {
+      const d = await apiFetch<LiveTrip>(`/api/rides/${rideId}/live`);
+      setLive(d);
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("rides.liveUnavailable"));
     }
-    void load();
-    const iv = setInterval(load, 10_000);
-    return () => {
-      cancelled = true;
-      clearInterval(iv);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rideId]);
+  }, 10_000);
 
   if (error && !live) return <p className="mt-3 text-sm text-red-700 dark:text-red-300">{error}</p>;
   if (!live) return <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">{t("rides.liveLoading")}</p>;
@@ -167,7 +157,7 @@ function MyRidesInner() {
   const [ratingBusy, setRatingBusy] = useState(false);
   const [driverAvg, setDriverAvg] = useState<Record<string, { average: number; count: number }>>({});
 
-  const load = useCallback(async () => {
+  const load = useAutoRefresh(async () => {
     try {
       const [ridesRes, bookingsRes] = await Promise.allSettled([
         // B7: the server filters to my own offers (?mine=1) — the page
@@ -183,13 +173,10 @@ function MyRidesInner() {
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : t("rides.loadFail"));
+    } finally {
+      setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    load().finally(() => setLoading(false));
-  }, [load]);
+  });
 
   async function loadDriverAvg(driverId: string) {
     if (driverAvg[driverId]) return;
@@ -355,7 +342,7 @@ function MyRidesInner() {
                     ) : null}
                     {/* D4: live tracking while the trip is under way. */}
                     {ride && b.status === "confirmed" && (rideTripStatus(ride) === "started" || rideTripStatus(ride) === "arrived") ? (
-                      <LiveTripView rideId={ride.id} />
+                      <LiveTripView key={ride.id} rideId={ride.id} />
                     ) : null}
                     <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
                       <p>

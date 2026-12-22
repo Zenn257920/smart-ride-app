@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { REQUEST_LIST_FALLBACK_MS, useAutoRefresh } from "@/lib/use-auto-refresh";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { TripBanner, YangonCover } from "@/components/TripLayout";
 import Link from "next/link";
@@ -78,14 +79,10 @@ export default function DriverDashboardPage() {
 
 function DriverDashboardInner() {
   const { t } = useLanguage();
-  // t changes identity each render; keep a ref so the load callback
-  // stays stable (its effect sets a 5s refresh interval).
-  const tRef = useRef(t);
-  tRef.current = t;
   const [data, setData] = useState<DashboardData | null>(null);
   const [overview, setOverview] = useState(false);
   const [pending, setPending] = useState<RideRequestLike[]>([]);
-  const [balance, setBalance] = useState<number | null>(null);
+  const balance = data?.balance;
   const [error, setError] = useState("");
   const [notDriver, setNotDriver] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -99,9 +96,8 @@ function DriverDashboardInner() {
   // D4: trip state actions (start / arrive) + location posting.
   const [tripMsg, setTripMsg] = useState("");
   const [tripBusyId, setTripBusyId] = useState<string | null>(null);
-  const locatingRef = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useAutoRefresh(async () => {
     try {
       const d = await apiFetch<DashboardData>("/api/driver/dashboard");
       setData(d);
@@ -118,26 +114,15 @@ function DriverDashboardInner() {
           /* pending list is optional */
         }
       }
-      const bal = (d as { balance?: number; walletBalance?: number }).balance ?? (d as { walletBalance?: number }).walletBalance;
-      if (typeof bal === "number") setBalance(bal);
+      setError("");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (/404|409|driver/i.test(msg)) setNotDriver(true);
-      setError(msg || tRef.current("driver.loadFail"));
+      setError(msg || t("driver.loadFail"));
+    } finally {
+      setLoading(false);
     }
-    try {
-      const b = await apiFetch<{ balance?: number }>("/api/wallet/balance");
-      setBalance(typeof b.balance === "number" ? b.balance : null);
-    } catch {
-      /* keep dashboard balance */
-    }
-  }, []);
-
-  useEffect(() => {
-    load().finally(() => setLoading(false));
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
-  }, [load]);
+  }, REQUEST_LIST_FALLBACK_MS);
 
   async function refresh() {
     setRefreshing(true);
@@ -240,12 +225,15 @@ function DriverDashboardInner() {
   useEffect(() => {
     if (startedRideIds.length === 0) return;
     if (!navigator.geolocation) return;
+    let cancelled = false;
+    let locating = false;
     const post = () => {
-      if (locatingRef.current) return;
-      locatingRef.current = true;
+      if (locating || document.hidden || !navigator.onLine) return;
+      locating = true;
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          locatingRef.current = false;
+          locating = false;
+          if (cancelled || document.hidden || !navigator.onLine) return;
           for (const rideId of startedRideIds) {
             void apiFetch(`/api/rides/${rideId}/location`, {
               method: "POST",
@@ -254,14 +242,17 @@ function DriverDashboardInner() {
           }
         },
         () => {
-          locatingRef.current = false;
+          locating = false;
         },
         { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 },
       );
     };
     post();
     const t = setInterval(post, 10_000);
-    return () => clearInterval(t);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startedRideIds.join(",")]);
 

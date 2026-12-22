@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { REQUEST_LIST_FALLBACK_MS, useAutoRefresh } from "@/lib/use-auto-refresh";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
@@ -103,27 +104,27 @@ function RideRequestsInner() {
   const [joinError, setJoinError] = useState("");
   const [joiningBusy, setJoiningBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useAutoRefresh(async (trigger) => {
     try {
       const data = await apiFetch<unknown>("/api/ride-requests");
       setRequests(asArray<RideRequestLike>(data));
     } catch (e) {
       setError(e instanceof Error ? e.message : t("req.loadFail"));
     }
+    // Only the open list needs a periodic check. Refresh the wallet on
+    // entry, resume, push or an action, and reuse that value for receipts.
+    if (trigger === "fallback") return null;
     try {
       const b = await apiFetch<{ balance?: number }>("/api/wallet/balance");
-      setBalance(typeof b.balance === "number" ? b.balance : null);
+      const amount = typeof b.balance === "number" ? b.balance : null;
+      setBalance(amount);
+      return amount;
     } catch {
-      /* balance optional */
+      return null;
+    } finally {
+      setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    load().finally(() => setLoading(false));
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
-  }, [load]);
+  }, REQUEST_LIST_FALLBACK_MS);
 
   async function refresh() {
     setRefreshing(true);
@@ -236,16 +237,7 @@ function RideRequestsInner() {
       });
       // Fresh balance after the prepayment, so the receipt can show
       // before (after + prepaid) and after.
-      let balanceAfter: number | null = null;
-      try {
-        const b = await apiFetch<{ balance?: number }>("/api/wallet/balance");
-        if (typeof b.balance === "number") {
-          balanceAfter = b.balance;
-          setBalance(b.balance);
-        }
-      } catch {
-        /* balance optional */
-      }
+      const balanceAfter = await load();
       const built = balanceAfter != null ? buildRequestReceipt("create", data, balanceAfter) : null;
       if (built) setReceipt(built);
       setStartLabel("");
@@ -253,7 +245,6 @@ function RideRequestsInner() {
       setStart(null);
       setEnd(null);
       setTab("mine");
-      await load();
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : t("req.createFail"));
     } finally {
@@ -307,20 +298,10 @@ function RideRequestsInner() {
           endLng: je.lng,
         }),
       });
-      let balanceAfter: number | null = null;
-      try {
-        const b = await apiFetch<{ balance?: number }>("/api/wallet/balance");
-        if (typeof b.balance === "number") {
-          balanceAfter = b.balance;
-          setBalance(b.balance);
-        }
-      } catch {
-        /* balance optional */
-      }
+      const balanceAfter = await load();
       const built = balanceAfter != null ? buildRequestReceipt("join", data, balanceAfter) : null;
       if (built) setReceipt(built);
       setJoining(null);
-      await load();
     } catch (err) {
       setJoinError(err instanceof Error ? err.message : t("req.joinFail"));
     } finally {

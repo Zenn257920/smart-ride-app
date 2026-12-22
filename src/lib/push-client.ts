@@ -114,19 +114,14 @@ export async function requestPushPermission(): Promise<PushStatus> {
   }
 }
 
-/**
- * Listen for foreground messages (app open on screen — FCM does not
- * show a notification by itself there). Returns an unsubscribe
- * function. The caller decides what to do (the bell reloads its list).
- */
+/** Attach the shared foreground listener and cancel even during SDK initialization. */
 export function onForegroundPush(callback: () => void): () => void {
+  if (!isPushSupported()) return () => {};
   let cancelled = false;
   let unsubscribe: (() => void) | undefined;
-  getMessaging()
-    .then(async (messaging) => {
-      if (cancelled) return;
-      const { onMessage } = await import("firebase/messaging");
-      unsubscribe = onMessage(messaging, () => callback());
+  Promise.all([getMessaging(), import("firebase/messaging")])
+    .then(([messaging, { onMessage }]) => {
+      if (!cancelled) unsubscribe = onMessage(messaging, callback);
     })
     .catch(() => {
       /* foreground push is optional */

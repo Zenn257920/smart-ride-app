@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 import { useEffect, useRef, useState } from "react";
 import { YangonCover } from "@/components/TripLayout";
 import AuthGuard from "@/components/AuthGuard";
@@ -155,7 +156,7 @@ function WalletInner() {
     if (withdrawOpen) withdrawKeyRef.current = crypto.randomUUID();
   }, [withdrawOpen]);
 
-  async function load() {
+  const load = useAutoRefresh(async () => {
     try {
       const [bal, list] = await Promise.all([
         apiFetch<{ balance?: number; heldPrepayments?: number }>("/api/wallet/balance"),
@@ -169,12 +170,7 @@ function WalletInner() {
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
 
   const pendingTopups = txs.filter((t) => t.type === "topup" && t.status === "pending");
 
