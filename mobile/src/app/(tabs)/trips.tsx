@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
+import { router } from "expo-router";
+import Star from "lucide-react-native/icons/star";
+import Phone from "lucide-react-native/icons/phone";
+import Armchair from "lucide-react-native/icons/armchair";
+import Banknote from "lucide-react-native/icons/banknote";
+import UsersRound from "lucide-react-native/icons/users-round";
+import { CityRide, Vehicle } from "../../artwork";
+import { Departure, Detail, EmptyState, Status } from "../../components";
+import { countLabel, paymentName } from "../../presentation";
 import { get, post } from "../../api";
 import { useAction, useResource } from "../../hooks";
-import {
-  money,
-  when,
-  type Booking,
-  type Ride,
-  type RideRequest,
-} from "../../models";
+import { money, type Booking, type Ride, type RideRequest } from "../../models";
 import { dashboard } from "../../rides/DriverHome";
 import { ShareLocation, TrackDriver } from "../../rides/Tracking";
 import { useUser } from "../../session";
@@ -18,6 +21,7 @@ import {
   confirmAction,
   Feedback,
   green,
+  muted,
   Page,
   Route,
   s,
@@ -35,6 +39,7 @@ function Call({ phone, name }: { phone: string; name: string }) {
   const { run } = useAction();
   return (
     <Button
+      icon={<Phone size={18} color={green} />}
       title={`Call ${name}`}
       tone="light"
       onPress={() =>
@@ -70,9 +75,10 @@ function PassengerTrips() {
     <Page title="My trips" reload={reload} refreshing={loading}>
       <Feedback error={error} loading={!data && loading} reload={reload} />
       {data && !data.bookings.length && !data.requests.length && (
-        <Text style={s.meta}>
-          Your bookings and open requests will appear here.
-        </Text>
+        <Card>
+          <EmptyState title="No trips yet" art={<CityRide height={142} />} />
+          <Button title="Explore rides" onPress={() => router.navigate("/")} />
+        </Card>
       )}
       {data?.requests.map((request) => {
         const owner = request.passengerId === user.id;
@@ -80,12 +86,13 @@ function PassengerTrips() {
         const title = owner ? "Cancel request" : "Leave group";
         return (
           <Card key={request.id}>
-            <Text style={s.caption}>Waiting for a driver</Text>
+            <TripHeader status="waiting" time={request.departureTime} />
             <Route trip={request} />
-            <Text style={s.meta}>
-              {when(request.departureTime)} • {request.passengers.length}{" "}
-              passenger(s)
-            </Text>
+            <Detail
+              icon={<UsersRound color={muted} size={18} />}
+              label="Group"
+              value={countLabel(request.passengers.length, "passenger")}
+            />
             <Button
               title={title}
               tone="danger"
@@ -108,17 +115,35 @@ function PassengerTrips() {
         const confirmed = status === "confirmed";
         return (
           <Card key={booking.id}>
-            <Text style={s.caption}>
-              {confirmed ? (ride?.tripStatus ?? status) : status}
-            </Text>
+            <TripHeader
+              status={confirmed ? (ride?.tripStatus ?? status) : status}
+              time={ride?.departureTime}
+            />
             {ride && (
               <>
                 <Route trip={ride} />
-                <Text style={s.meta}>
-                  {when(ride.departureTime)}
-                  {"\n"}
-                  {ride.driverName} • {ride.carModel} {ride.carPlate}
-                </Text>
+                <View style={s.row}>
+                  <Vehicle width={65} />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={s.label}>{ride.driverName || "Driver"}</Text>
+                    <Text style={s.meta}>{ride.carModel}</Text>
+                  </View>
+                  {!!ride.carPlate && (
+                    <Text
+                      style={[
+                        s.label,
+                        {
+                          backgroundColor: "#fff1cf",
+                          borderRadius: 6,
+                          padding: 6,
+                          flexShrink: 1,
+                        },
+                      ]}
+                    >
+                      {ride.carPlate}
+                    </Text>
+                  )}
+                </View>
                 {confirmed && ride.driverPhone && (
                   <Call name="driver" phone={ride.driverPhone} />
                 )}
@@ -127,10 +152,16 @@ function PassengerTrips() {
                 )}
               </>
             )}
-            <Text style={s.label}>
-              {booking.seats} seat(s) • {money(booking.totalPrice)} •{" "}
-              {booking.paymentMethod}
-            </Text>
+            <Detail
+              icon={<Armchair color={muted} size={18} />}
+              label="Seats"
+              value={String(booking.seats)}
+            />
+            <Detail
+              icon={<Banknote color={muted} size={18} />}
+              label={paymentName(booking.paymentMethod)}
+              value={money(booking.totalPrice)}
+            />
             {confirmed && ride?.tripStatus === "scheduled" && (
               <Button
                 title="Cancel booking"
@@ -153,6 +184,17 @@ function PassengerTrips() {
   );
 }
 
+function TripHeader({ status, time }: { status: string; time?: string }) {
+  return (
+    <View
+      style={[s.row, { justifyContent: "space-between", flexWrap: "wrap" }]}
+    >
+      <Status value={status} />
+      {time && <Departure time={time} />}
+    </View>
+  );
+}
+
 function Rating({ bookingId }: { bookingId: string }) {
   const { busy, run } = useAction();
   const [rating, setRating] = useState<number>();
@@ -165,7 +207,8 @@ function Rating({ bookingId }: { bookingId: string }) {
           <Pressable
             key={stars}
             accessibilityRole="button"
-            accessibilityLabel={stars + " stars"}
+            accessibilityLabel={countLabel(stars, "star")}
+            accessibilityState={{ selected: stars <= selected }}
             onPress={() => setSelected(stars)}
             style={{
               flex: 1,
@@ -174,9 +217,11 @@ function Rating({ bookingId }: { bookingId: string }) {
               justifyContent: "center",
             }}
           >
-            <Text style={{ fontSize: 28, color: green }}>
-              {stars <= selected ? "★" : "☆"}
-            </Text>
+            <Star
+              size={27}
+              color={stars <= selected ? "#ba7309" : "#96a89f"}
+              fill={stars <= selected ? "#ffcb55" : "transparent"}
+            />
           </Pressable>
         ))}
       </View>
@@ -202,11 +247,14 @@ function DriverTrips() {
   return (
     <Page title="My rides" reload={reload} refreshing={loading}>
       <Feedback error={error} loading={loading && !data} reload={reload} />
-      {data === null && (
-        <Text style={s.meta}>Register your vehicle in Drive first.</Text>
-      )}
-      {data && !data.offeredRides.length && (
-        <Text style={s.meta}>Offer your first ride from Drive.</Text>
+      {(data === null || (data && !data.offeredRides.length)) && (
+        <Card>
+          <EmptyState
+            art={<CityRide height={140} />}
+            title={data ? "No rides yet" : "Register your vehicle"}
+          />
+          <Button title="Go to Drive" onPress={() => router.navigate("/")} />
+        </Card>
       )}
       {data?.offeredRides.map((ride) => (
         <DriverRide key={ride.id} ride={ride} reload={reload} />
@@ -241,14 +289,16 @@ function DriverRide({
   }
   return (
     <Card>
-      <Text style={s.caption}>
-        {active ? tripStatus : ride.status} • {when(ride.departureTime)}
-      </Text>
+      <TripHeader
+        status={active ? tripStatus : ride.status}
+        time={ride.departureTime}
+      />
       <Route trip={ride} />
-      <Text style={s.meta}>
-        {ride.seatsTotal - ride.seatsAvailable} of {ride.seatsTotal} seats
-        booked
-      </Text>
+      <Detail
+        icon={<Armchair color={green} size={19} />}
+        label="Seats booked"
+        value={`${ride.seatsTotal - ride.seatsAvailable} of ${ride.seatsTotal}`}
+      />
       {active && (
         <>
           {ride.passengers?.map((p) => (
@@ -261,7 +311,7 @@ function DriverRide({
                 <Button
                   tone={absent.includes(p.id) ? "danger" : "light"}
                   title={
-                    absent.includes(p.id) ? "No-show • undo" : "Mark as no-show"
+                    absent.includes(p.id) ? "Undo no-show" : "Mark as no-show"
                   }
                   onPress={() =>
                     setAbsent((ids) =>
@@ -326,7 +376,7 @@ function DriverRide({
               onPress={() =>
                 transition(
                   "Settle this ride?",
-                  `${absent.length} booking(s) marked as no-shows. Check these before settling.`,
+                  `${countLabel(absent.length, "booking")} marked as no-shows. Check before settling.`,
                   "complete",
                   { noShowBookingIds: absent },
                 )

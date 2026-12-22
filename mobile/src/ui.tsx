@@ -14,14 +14,20 @@ import {
   type TextInputProps,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import { useState } from "react";
+import Eye from "lucide-react-native/icons/eye";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import { placeLabel } from "./presentation";
 import type { Journey } from "./models";
 
-export const green = "#08664a";
-export const ink = "#132e27";
-export const muted = "#536c63";
-export const paper = "#f4f7f4";
-export const mint = "#ddf3e6";
-const border = "#dce5df";
+export const green = "#007a54";
+export const ink = "#102b26";
+export const muted = "#566962";
+export const paper = "#f5f7f6";
+export const mint = "#dff6eb";
+export const border = "#e1e8e5";
 
 export const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: paper },
@@ -36,10 +42,11 @@ export const s = StyleSheet.create({
   card: {
     backgroundColor: "white",
     borderColor: border,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    boxShadow: "0 3px 12px #123a2b0a",
     borderRadius: 22,
     padding: 17,
-    gap: 13,
+    gap: 16,
   },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: { fontSize: 30, fontWeight: "800", color: ink, letterSpacing: -1 },
@@ -49,7 +56,7 @@ export const s = StyleSheet.create({
   caption: {
     color: green,
     fontSize: 12,
-    letterSpacing: 1.6,
+    letterSpacing: 1.1,
     fontWeight: "800",
     textTransform: "uppercase",
   },
@@ -62,15 +69,15 @@ export const s = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
     borderColor: border,
-    minHeight: 48,
+    minHeight: 50,
   },
   button: {
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 48,
+    minHeight: 50,
     flexDirection: "row",
     gap: 8,
   },
@@ -79,13 +86,15 @@ export const s = StyleSheet.create({
 
 export function Page({
   title,
-  subtitle = "SharedRide",
+  subtitle,
+  onBack,
   children,
   reload,
   refreshing,
   footer,
 }: PropsWithChildren<{
-  title: string;
+  title?: string;
+  onBack?: () => void;
   subtitle?: string;
   reload?: () => void;
   refreshing?: boolean;
@@ -110,10 +119,33 @@ export function Page({
             ) : undefined
           }
         >
-          <View style={{ gap: 5 }}>
-            <Text style={s.caption}>{subtitle}</Text>
-            <Text style={s.title}>{title}</Text>
-          </View>
+          {title && (
+            <View style={s.row}>
+              {onBack && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                  onPress={onBack}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: "white",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                >
+                  <ArrowLeft color={ink} size={23} />
+                </Pressable>
+              )}
+              <View style={{ gap: 4, flex: 1 }}>
+                {subtitle && <Text style={s.caption}>{subtitle}</Text>}
+                <Text accessibilityRole="header" style={s.title}>
+                  {title}
+                </Text>
+              </View>
+            </View>
+          )}
           {children}
         </ScrollView>
         {footer}
@@ -132,28 +164,39 @@ export function Button({
   disabled,
   tone = "primary",
   icon,
+  trailingIcon,
+  loading = false,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   tone?: "primary" | "light" | "danger";
   icon?: ReactNode;
+  trailingIcon?: ReactNode;
+  loading?: boolean;
 }) {
   const backgroundColor = { primary: green, light: mint, danger: "#ffedea" }[
     tone
   ];
-  const color = { primary: "white", light: green, danger: "#a22f25" }[tone];
+  const inactive = disabled && !loading;
+  const color = inactive
+    ? "#4a6259"
+    : { primary: "white", light: green, danger: "#a22f25" }[tone];
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled}
+      disabled={disabled || loading}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
-        { backgroundColor, opacity: disabled ? 0.48 : pressed ? 0.72 : 1 },
+        {
+          backgroundColor: inactive ? "#e0ebe6" : backgroundColor,
+          opacity: pressed ? 0.72 : 1,
+        },
       ]}
     >
-      {icon}
+      {loading ? <ActivityIndicator color={color} /> : icon}
       <Text
         style={{
           color,
@@ -165,22 +208,78 @@ export function Button({
       >
         {title}
       </Text>
+      {!loading && trailingIcon}
     </Pressable>
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  icon,
+  onFocus,
+  onBlur,
+  style,
+  secureTextEntry,
+  ...props
+}: TextInputProps & { label: string; icon?: ReactNode }) {
+  const [focused, setFocused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const Toggle = visible ? EyeOff : Eye;
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 7 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor="#73867e"
-        style={s.input}
-        autoCorrect={false}
-        autoCapitalize="none"
-        {...props}
-      />
+      <View
+        style={[
+          s.input,
+          s.row,
+          { paddingVertical: 0, paddingRight: secureTextEntry ? 3 : 14 },
+          focused && { borderColor: green, backgroundColor: "white" },
+        ]}
+      >
+        {icon}
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor="#73867e"
+          style={[
+            {
+              color: ink,
+              flex: 1,
+              fontSize: 16,
+              paddingVertical: 12,
+              paddingHorizontal: 0,
+              minHeight: 48,
+            },
+            style,
+          ]}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          autoCorrect={false}
+          autoCapitalize="none"
+          secureTextEntry={secureTextEntry && !visible}
+          {...props}
+        />
+        {secureTextEntry && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={visible ? "Hide password" : "Show password"}
+            style={{
+              height: 44,
+              width: 44,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            onPress={() => setVisible(!visible)}
+          >
+            <Toggle size={20} color={muted} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -190,39 +289,110 @@ export function Choice<T extends string>({
   value,
   change,
 }: {
-  options: [T, string][];
+  options: [T, string, ReactNode?][];
   value: T;
   change: (value: T) => void;
 }) {
   return (
-    <View style={s.row}>
-      {options.map(([key, label]) => (
-        <View key={key} style={{ flex: 1 }}>
-          <Button
-            title={label}
-            tone={value === key ? "primary" : "light"}
+    <View
+      style={{
+        flexDirection: "row",
+        padding: 4,
+        borderRadius: 17,
+        backgroundColor: "#eff3f1",
+      }}
+    >
+      {options.map(([key, label, icon]) => {
+        const active = value === key;
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
             onPress={() => change(key)}
-          />
-        </View>
-      ))}
+            style={({ pressed }) => [
+              {
+                flex: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 5,
+                minHeight: 44,
+                flexDirection: "row",
+                gap: 6,
+                borderRadius: 13,
+                opacity: pressed ? 0.65 : 1,
+              },
+              active && {
+                backgroundColor: "white",
+                boxShadow: "0 2px 5px #1b372a14",
+              },
+            ]}
+          >
+            {icon}
+            <Text
+              style={[
+                s.label,
+                { flexShrink: 1 },
+                {
+                  textAlign: "center",
+                  color: active ? green : muted,
+                  fontWeight: active ? "700" : "500",
+                },
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-export function Route({ trip }: { trip: Journey }) {
+export function Route({
+  trip,
+  compact = false,
+}: {
+  trip: Journey;
+  compact?: boolean;
+}) {
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: compact ? 5 : 9 }}>
+      <View
+        style={{
+          position: "absolute",
+          top: 11,
+          bottom: 11,
+          width: 2,
+          left: 5,
+          backgroundColor: "#d3dfda",
+        }}
+      />
       {[trip.startLabel, trip.endLabel].map((label, i) => (
-        <View key={i} style={s.row}>
+        <View key={i} style={[s.row, { alignItems: "flex-start" }]}>
           <View
             style={{
-              width: 10,
-              height: 10,
-              borderRadius: i ? 2 : 6,
-              backgroundColor: i ? "#db8133" : green,
+              width: 12,
+              height: 12,
+              marginTop: 5,
+              borderRadius: i ? 3 : 6,
+              backgroundColor: i ? ink : "white",
+              borderWidth: 3,
+              borderColor: i ? ink : green,
             }}
           />
-          <Text style={[s.label, { flex: 1 }]}>{label}</Text>
+          <Text
+            accessibilityLabel={
+              (i ? "Destination, " : "Pickup, ") + placeLabel(label)
+            }
+            numberOfLines={compact ? 1 : undefined}
+            style={[
+              s.label,
+              { flex: 1, lineHeight: 21, fontSize: compact ? 14 : 15 },
+            ]}
+          >
+            {placeLabel(label)}
+          </Text>
         </View>
       ))}
     </View>
@@ -241,9 +411,12 @@ export function Feedback({
   if (error)
     return (
       <Card>
-        <Text accessibilityRole="alert" style={s.error}>
-          {error}
-        </Text>
+        <View style={s.row}>
+          <CircleAlert color="#a22f25" size={22} />
+          <Text accessibilityRole="alert" style={[s.error, { flex: 1 }]}>
+            {error}
+          </Text>
+        </View>
         {reload && <Button title="Try again" onPress={reload} />}
       </Card>
     );

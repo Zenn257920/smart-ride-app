@@ -1,11 +1,12 @@
 import { useCallback, useState } from "react";
-import { AppState, Text } from "react-native";
+import { AppState, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
 import { get, message, post } from "../api";
 import { useAction } from "../hooks";
 import type { Journey } from "../models";
-import { Button, s } from "../ui";
+import Navigation from "lucide-react-native/icons/navigation";
+import { Button, green, s } from "../ui";
 import { RouteMap } from "./map";
 
 type Live = Journey & {
@@ -79,6 +80,7 @@ export function ShareLocation({ rideId }: { rideId: string }) {
   return (
     <>
       <Button
+        icon={<Navigation color={green} size={18} />}
         title={enabled ? "Stop sharing" : "Share location with passengers"}
         disabled={busy}
         tone="light"
@@ -115,12 +117,22 @@ export function TrackDriver({ rideId }: { rideId: string }) {
       {live && (
         <RouteMap trip={live} driver={driver} path={live.routeCoordinates} />
       )}
-      <Text style={error ? s.error : s.meta}>
-        {error ||
-          (driver
-            ? "Blue dot • driver's current location"
-            : "Waiting for a recent driver location…")}
-      </Text>
+      <View style={s.row}>
+        {driver && (
+          <View
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              backgroundColor: "#206bd9",
+            }}
+          />
+        )}
+        <Text style={[error ? s.error : s.meta, { flex: 1 }]}>
+          {error ||
+            (driver ? "Driver location" : "Waiting for the driver’s location…")}
+        </Text>
+      </View>
     </>
   );
 }

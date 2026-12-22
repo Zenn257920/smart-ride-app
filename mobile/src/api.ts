@@ -76,6 +76,36 @@ export const post = <T = unknown>(
 ) => request<T>(path, body, key);
 
 export function message(error: unknown) {
+  if (error instanceof ApiError) {
+    const { status, message: detail } = error;
+    if (status === 429)
+      return "Too many attempts. Wait a minute and try again.";
+    if (status >= 500 || status < 400)
+      return "SharedRide is temporarily unavailable. Please try again later.";
+    if (/invalid.*(password|credentials)|incorrect password/i.test(detail))
+      return "Check your email or phone number and password.";
+    if (/insufficient|not enough.*balance/i.test(detail))
+      return "Your wallet balance is too low. Top up and try again.";
+    if (/^(unauthorized|forbidden)$/i.test(detail))
+      return "Please sign in again to continue.";
+    // Preserve readable validation messages, including Myanmar script.
+    if (
+      /^[\p{L}\p{N}][^{}<>_[\]\\\r\n]{1,179}$/u.test(detail) &&
+      !/request failed|error:|exception|json|https?:|sql|undefined|null/i.test(
+        detail,
+      )
+    )
+      return detail;
+    if (status === 409)
+      return "This has changed. Refresh and check the latest details.";
+    return "We couldn’t complete that request. Check the details and try again.";
+  }
+  if (
+    error instanceof TypeError ||
+    (error instanceof Error &&
+      /exception|https?:|error:|\n|[{}]|location request/i.test(error.message))
+  )
+    return "Something went wrong. Please try again.";
   return error instanceof Error
     ? error.message
     : "Something went wrong. Try again.";

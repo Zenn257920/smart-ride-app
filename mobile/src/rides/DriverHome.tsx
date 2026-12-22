@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import Banknote from "lucide-react-native/icons/banknote";
+import Wallet from "lucide-react-native/icons/wallet";
+import CarFront from "lucide-react-native/icons/car-front";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import { Vehicle } from "../artwork";
+import { countLabel, placeLabel } from "../presentation";
+import { EmptyState } from "../components";
 import { router } from "expo-router";
+import { MapSheet } from "./MapSheet";
+import { RidePanel } from "./RidePanel";
 import { ApiError, get, post } from "../api";
 import { useAction, useResource } from "../hooks";
 import { money, when, type DriverData, type RideRequest } from "../models";
-import {
-  Button,
-  Card,
-  confirmAction,
-  Feedback,
-  Field,
-  Page,
-  Route,
-  s,
-} from "../ui";
+import { Button, Card, confirmAction, Feedback, Field, Page, s } from "../ui";
 import { Planner, type Plan } from "./Planner";
 
 export async function dashboard() {
@@ -43,6 +43,7 @@ function Register({ reload }: { reload: () => Promise<void> }) {
   };
   return (
     <Card>
+      <Vehicle width={100} />
       <Text style={s.heading}>Register your vehicle</Text>
       {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
         <Field
@@ -68,6 +69,7 @@ function Register({ reload }: { reload: () => Promise<void> }) {
 
 export function DriverHome() {
   const { data, loading, error, reload } = useResource(dashboard);
+  const [focus, setFocus] = useState<string>();
   const [planning, setPlanning] = useState(false);
   const [seats, setSeats] = useState(3);
   const { busy, run } = useAction();
@@ -75,7 +77,7 @@ export function DriverHome() {
   function offer(plan: Plan) {
     confirmAction(
       "Publish this ride?",
-      `${plan.startLabel} to ${plan.endLabel} • ${when(plan.departureTime)} • ${seats} seats`,
+      `${placeLabel(plan.startLabel)} to ${placeLabel(plan.endLabel)}\n${when(plan.departureTime)}\n${countLabel(seats, "seat")}`,
       () =>
         run(async () => {
           await post("rides", { ...plan, seatsTotal: seats });
@@ -88,7 +90,7 @@ export function DriverHome() {
   function respond(request: RideRequest, action: "accept" | "reject") {
     confirmAction(
       action === "accept" ? "Accept this group?" : "Decline this group?",
-      `${request.passengers.length} passenger(s) • ${when(request.departureTime)}`,
+      `${countLabel(request.passengers.length, "passenger")}\n${when(request.departureTime)}`,
       () =>
         run(async () => {
           await post(`ride-requests/${request.id}/${action}`);
@@ -100,7 +102,10 @@ export function DriverHome() {
 
   if (planning)
     return (
-      <Page title="Offer a ride">
+      <Page
+        title="Offer a ride"
+        onBack={busy ? undefined : () => setPlanning(false)}
+      >
         <Planner
           label="Publish ride"
           submit={offer}
@@ -108,58 +113,113 @@ export function DriverHome() {
           onSeats={setSeats}
           busy={busy}
         />
-        <Button
-          title="Back to dashboard"
-          tone="light"
-          disabled={busy}
-          onPress={() => setPlanning(false)}
-        />
       </Page>
     );
 
+  if (!data)
+    return (
+      <Page title="Drive">
+        <Feedback error={error} loading={loading} reload={reload} />
+        {data === null && <Register reload={reload} />}
+      </Page>
+    );
+
+  const selected =
+    data.pendingRequests.find((r) => r.id === focus) ?? data.pendingRequests[0];
   return (
-    <Page title="Driver dashboard" reload={reload} refreshing={loading}>
-      <Feedback error={error} loading={loading && !data} reload={reload} />
-      {data === null && <Register reload={reload} />}
-      {data && (
-        <>
-          <Card>
-            <Text style={s.caption}>Total earnings</Text>
-            <Text style={s.title}>{money(data.stats.totalEarnings)}</Text>
-            <Text style={s.meta}>
-              {data.stats.activeRides} active rides •{" "}
-              {money(data.cashToCollect.total)} cash to collect
-            </Text>
-            <Button title="Offer a ride" onPress={() => setPlanning(true)} />
-          </Card>
-          <Text style={s.heading}>Passenger requests</Text>
-          {!data.pendingRequests.length && (
-            <Text style={s.meta}>
-              No requests waiting. Pull down to refresh.
-            </Text>
-          )}
-          {data.pendingRequests.map((request) => (
-            <Card key={request.id}>
-              <Text style={s.caption}>{when(request.departureTime)}</Text>
-              <Route trip={request} />
-              <Text style={s.meta}>
-                {request.passengers.length} passenger(s)
-              </Text>
-              <Button
-                title="Accept"
-                disabled={busy}
-                onPress={() => respond(request, "accept")}
-              />
+    <MapSheet
+      mode="offer"
+      action={() => setPlanning(true)}
+      title="Drive"
+      trip={selected}
+      reload={reload}
+      refreshing={loading}
+    >
+      <Feedback error={error} reload={reload} />
+      <View
+        style={{
+          backgroundColor: "#075448",
+          padding: 17,
+          borderRadius: 20,
+          gap: 12,
+        }}
+      >
+        <View style={[s.row, { justifyContent: "space-between" }]}>
+          <Wallet size={18} color="#b8f8d9" />
+          <Text
+            style={{
+              flex: 1,
+              color: "#d6ffea",
+              fontSize: 14,
+              fontWeight: "600",
+            }}
+          >
+            Total earnings
+          </Text>
+          <CarFront size={19} color="white" />
+          <Text style={{ color: "white", fontWeight: "600" }}>
+            {data.stats.activeRides} active
+          </Text>
+        </View>
+        <Text style={[s.title, { color: "white", fontSize: 26 }]}>
+          {money(data.stats.totalEarnings)}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.navigate("/trips")}
+          style={[
+            s.row,
+            {
+              justifyContent: "space-between",
+              paddingTop: 10,
+              borderTopColor: "#ffffff35",
+              borderTopWidth: 1,
+            },
+          ]}
+        >
+          <Banknote size={19} color="white" />
+          <Text style={{ color: "white", flex: 1 }}>
+            {money(data.cashToCollect.total)} to collect
+          </Text>
+          <Text style={{ color: "white", fontWeight: "700" }}>My rides</Text>
+          <ChevronRight size={17} color="white" />
+        </Pressable>
+      </View>
+      {!data.pendingRequests.length ? (
+        <EmptyState art={<Vehicle group />} title="No pending requests" />
+      ) : (
+        <Text style={s.heading}>Passenger requests</Text>
+      )}
+      {data.pendingRequests.map((request) => (
+        <RidePanel
+          key={request.id}
+          trip={request}
+          time={request.departureTime}
+          group
+          name="Ride request"
+          capacity={countLabel(request.passengers.length, "passenger")}
+          preview={() => setFocus(request.id)}
+          selected={selected?.id === request.id}
+        >
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
               <Button
                 title="Decline"
                 disabled={busy}
                 tone="light"
                 onPress={() => respond(request, "reject")}
               />
-            </Card>
-          ))}
-        </>
-      )}
-    </Page>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Accept"
+                disabled={busy}
+                onPress={() => respond(request, "accept")}
+              />
+            </View>
+          </View>
+        </RidePanel>
+      ))}
+    </MapSheet>
   );
 }

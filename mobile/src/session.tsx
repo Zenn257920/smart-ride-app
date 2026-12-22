@@ -8,6 +8,7 @@ import {
 } from "react";
 import { ApiError, get, listenForExpiry, message, post } from "./api";
 import type { User } from "./models";
+import { CityRide } from "./artwork";
 import { Feedback, Page } from "./ui";
 
 type Session = {
@@ -43,7 +44,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>();
   const [error, setError] = useState("");
   const restore = useCallback(() => {
-    return currentUser().then(setUser, (err: unknown) => setError(message(err)));
+    return currentUser().then(setUser, (err: unknown) =>
+      setError(message(err)),
+    );
   }, []);
   useEffect(() => {
     listenForExpiry(() => setUser(null));
@@ -67,7 +70,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   if (user === undefined)
     return (
-      <Page title="Welcome">
+      <Page>
+        <CityRide />
         <Feedback
           error={error}
           loading
