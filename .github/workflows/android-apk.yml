@@ -1,0 +1,106 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-apk.yml"
+      - "mobile/**"
+      - "!mobile/ios/**"
+      - "!mobile/**/*.md"
+      - "src/features/maps/yangon-places.ts"
+      - "src/features/matching/**"
+      - "src/features/ride-requests/**"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build and sign SharedRide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install mobile dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check mobile code
+        run: npm run check
+
+      - name: Install Android build tools
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+
+      - name: Build standalone release APK
+        working-directory: mobile/android
+        env:
+          NODE_ENV: production
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+        run: |
+          bash ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Sign and verify APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          unsigned="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          keystore="$RUNNER_TEMP/sharedride.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          if [[ -z "$KEYSTORE_BASE64$STORE_PASSWORD$KEY_ALIAS$KEY_PASSWORD" ]]; then
+            echo "::notice::Using a temporary test key. To update this installation in place, configure a persistent key before building."
+            export STORE_PASSWORD="$(openssl rand -hex 24)"
+            export KEY_PASSWORD="$STORE_PASSWORD"
+            KEY_ALIAS=preview
+            keytool -genkeypair -keystore "$keystore" -alias "$KEY_ALIAS" \
+              -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=SharedRide Preview"
+          else
+            : "${KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+            : "${STORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+            : "${KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+            : "${KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          fi
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out SharedRide.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose SharedRide.apk
+          unzip -tq SharedRide.apk assets/index.android.bundle
+
+      - name: Upload SharedRide.apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: mobile/SharedRide.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14

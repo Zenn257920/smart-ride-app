@@ -65,6 +65,23 @@ The first command runs TypeScript, Expo lint and mocked client tests. Export ver
 3. Start the trip, grant and deny GPS permission in separate runs, check the live map and verify sharing pauses on backgrounding. Mark arrival, settle the ride and rate it.
 4. Check group prepayment, joining, cancellation and refunds. Verify wallet history and the read state of notifications.
 
+## Download an Android APK
+
+Open [Android APK on GitHub Actions](https://github.com/Zenn257920/smart-ride-app/actions/workflows/android-apk.yml). Sign in, select a successful run, then download **SharedRide.apk** from **Artifacts**. Open the file on an Android phone to install it. The APK includes the app bundle and connects to the configured API without Expo Go or Metro.
+
+The workflow runs on relevant pushes to `main`. To build on demand, choose **Run workflow**, select `main`, and run it. Each artifact is kept for 14 days. Builds target ARM64 and 32-bit ARM phones. Use the repository Actions variable `EXPO_PUBLIC_API_URL` for an alternative HTTPS server. By default the APK uses the live service.
+
+Without signing secrets, each run generates a temporary test key. Android requires uninstalling an earlier build signed with a different key before installing this APK. Uninstalling clears local app data. For updates in place, configure all four repository Actions secrets before the first build you distribute.
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded Android signing keystore |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Signing key alias |
+| `ANDROID_KEY_PASSWORD` | Signing key password |
+
+Keep the original key backed up outside the repository. The workflow signs the APK and verifies its signature and embedded JavaScript bundle before upload.
+
 ## Native configuration and distribution
 
 The provisional Android application ID and iOS bundle ID are both `com.innovix.sharedride`. Confirm ownership before release. Change app configuration in `app.json` or config plugins, then run `npx expo prebuild --platform android --no-install` or, on macOS, `npx expo prebuild --platform ios --no-install`. Review regenerated changes and reinstall pods. See [Expo native project generation](https://docs.expo.dev/workflow/continuous-native-generation/).
