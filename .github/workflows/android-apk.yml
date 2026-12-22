@@ -52,7 +52,7 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1"
-          accept-android-sdk-licenses: false
+          accept-android-sdk-licenses: true
 
       - name: Build standalone release APK
         working-directory: mobile/android
