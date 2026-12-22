@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { DepartureSheet, MaxFareSheet, SeatsSheet } from "./SearchOptions";
 import RideCard from "./RideCard";
 import BookingModal from "./BookingModal";
+import DriverOffers from "./DriverOffers";
 import RequestReceipt from "@/features/ride-requests/RequestReceipt";
 import {
   ArrowLeft,
@@ -405,6 +406,9 @@ export default function BookRide({ guest = false, pending = false }: { guest?: b
                   {error}
                 </p>
               )}
+              {!guest && !pending && session?.user && (
+                <DriverOffers key={session.user.id} onBook={setBookingRide} />
+              )}
               <div className="sr-between sr-history">
                 <h2>{t(recent.length ? "plan.recent" : "plan.popular")}</h2>
                 <button onClick={() => setPopup("end")}>{t("plan.all")}</button>
@@ -566,9 +570,9 @@ export default function BookRide({ guest = false, pending = false }: { guest?: b
         <BookingModal
           ride={bookingRide}
           balance={balance}
-          initialSeats={seats}
-          pickup={start}
-          dropoff={end}
+          initialSeats={searched ? seats : 1}
+          pickup={searched ? start : null}
+          dropoff={searched ? end : null}
           onClose={() => setBookingRide(null)}
           onBooked={() => {
             setBookingRide(null);
