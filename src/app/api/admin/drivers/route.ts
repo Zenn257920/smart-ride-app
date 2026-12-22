@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { drivers, user } from "@/db/schema";
-import { getSessionUser, jsonError, requireAdmin } from "@/lib/api-helpers";
+import { getSessionUser, jsonError, requireAdmin } from "@/server/api-helpers";
 
 export async function GET() {
   const sessionUser = await getSessionUser();

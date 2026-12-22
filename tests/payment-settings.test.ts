@@ -11,7 +11,7 @@ import {
   validatePaymentSettingPatch,
   validateTopupPayload,
   type PaymentSetting,
-} from "../src/lib/payment-settings";
+} from "../src/features/wallet/payment-settings";
 
 const kbz: PaymentSetting = {
   provider: "KBZPay",
@@ -75,7 +75,8 @@ describe("top-up payload validation", () => {
   });
 
   test("transaction ID is required — missing, empty, or blank fails", () => {
-    const { transactionId: _omit, ...noTxn } = valid;
+    const noTxn: Partial<typeof valid> = { ...valid };
+    delete noTxn.transactionId;
     expect(validateTopupPayload(noTxn)).toEqual({
       ok: false,
       error: expect.stringContaining("Transaction ID is required"),

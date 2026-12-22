@@ -3,8 +3,8 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
-import { useLanguage } from "@/lib/i18n";
+import { authClient } from "@/features/auth/auth-client";
+import { useLanguage } from "@/shared/i18n/i18n";
 
 export default function ResetPasswordPage() {
   const { t } = useLanguage();

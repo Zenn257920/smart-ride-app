@@ -7,7 +7,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { walletTransactions } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
 
 const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),

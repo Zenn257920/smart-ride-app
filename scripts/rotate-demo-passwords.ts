@@ -27,22 +27,11 @@
  * Run: npx tsx scripts/rotate-demo-passwords.ts
  */
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { and, eq } from "drizzle-orm";
+import { loadLocalEnv } from "../src/server/environment";
 
-// NOTE: src modules are imported dynamically inside main() — static imports
-// are hoisted and would evaluate src/db + src/lib/auth BEFORE the .env.local
-// loading below runs (tsx does not load .env files itself).
-const envPath = resolve(process.cwd(), ".env.local");
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, "utf8").split("\n")) {
-    const match = line.match(/^\s*([A-Z_]+)=(.*)$/);
-    if (match && !process.env[match[1]]) {
-      process.env[match[1]] = match[2].trim().replace(/^["']|["']$/g, "");
-    }
-  }
-}
+// Load configuration before the dynamic imports of the database and authentication.
+loadLocalEnv();
 
 // Every user scripts/seed.ts seeds with the demo password.
 const DEMO_EMAILS = [
@@ -67,7 +56,7 @@ async function main() {
   // Dynamic imports AFTER .env.local is loaded (see note at top of file).
   const { db } = await import("../src/db");
   const { account, user } = await import("../src/db/schema");
-  const { auth } = await import("../src/lib/auth");
+  const { auth } = await import("../src/features/auth/server/auth");
   const { hashPassword, verifyPassword } = await import("better-auth/crypto");
 
   let updated = 0;

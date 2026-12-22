@@ -20,12 +20,16 @@ import {
   user,
   walletTransactions,
 } from "@/db/schema";
-import { getSessionUser, jsonError, requireDriver } from "@/lib/api-helpers";
-import { driverNetEarnings, cashToCollectByRide, cashToCollectTotal } from "@/lib/money";
-import { expireOverdueRequests } from "@/lib/request-expiry";
-import { scorePendingRequests, sortPendingByMatch } from "@/lib/request-matching";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
-import { getBalance } from "@/lib/wallet";
+import { getSessionUser, jsonError, requireDriver } from "@/server/api-helpers";
+import { driverNetEarnings } from "@/features/rides/settlement";
+import { cashToCollectByRide, cashToCollectTotal } from "@/features/wallet/cash-collection";
+import { expireOverdueRequests } from "@/features/ride-requests/server/request-expiry";
+import {
+  scorePendingRequests,
+  sortPendingByMatch,
+} from "@/features/ride-requests/request-matching";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
+import { getBalance } from "@/features/wallet/server/wallet";
 
 export async function GET() {
   const sessionUser = await getSessionUser();
@@ -98,7 +102,7 @@ export async function GET() {
   // refund / fair-split / cancel 'adjustment' debits are subtracted.
   // Summing ride_earning alone overstated earnings after any refund.
   // (Adjustments are only ever driver debits: cancelBookingDeltas and
-  // fairSplitRefundDeltas in src/lib/money.)
+  // fairSplitRefundDeltas in src/features/wallet/ledger.)
   const adjustments = await db
     .select()
     .from(walletTransactions)
@@ -172,7 +176,7 @@ export async function GET() {
 
   // Feature B — cash to collect: cash bookings on this driver's rides
   // are paid in person, never through the wallet, so the driver needs
-  // to see what to collect. Rule (see src/lib/money): sum of
+  // to see what to collect. Rule (see src/features/wallet/ledger): sum of
   // totalPrice over cash bookings that are confirmed or completed —
   // cancelled / no-show bookings owe nothing, e-wallet bookings were
   // already paid. rideBookings covers every status, which is what
@@ -199,7 +203,7 @@ export async function GET() {
         passengerName: passengerById.get(b.passengerId)?.name ?? "Passenger",
         // D3: the viewer IS the driver of this ride and these are
         // confirmed bookings, so each passenger's phone is visible to
-        // them (see src/lib/contact-privacy.ts). The phone is NOT
+        // them (see src/features/rides/contact-privacy.ts). The phone is NOT
         // included on the public ride lists — only here, scoped to the
         // ride's own driver.
         passengerPhone:

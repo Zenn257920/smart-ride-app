@@ -1,9 +1,9 @@
 "use client";
 
-import AuthGuard from "@/components/AuthGuard";
-import RoleGuard from "@/components/RoleGuard";
-import BookRide from "@/components/BookRide";
-import { useLanguage } from "@/lib/i18n";
+import AuthGuard from "@/features/auth/AuthGuard";
+import RoleGuard from "@/features/auth/RoleGuard";
+import BookRide from "@/features/rides/BookRide";
+import { useLanguage } from "@/shared/i18n/i18n";
 
 /** Passenger-only booking screen. The screen itself lives in BookRide
     so the logged-in home (`/`) can render the same screen. */

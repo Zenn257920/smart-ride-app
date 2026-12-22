@@ -1,0 +1,60 @@
+@font-face {
+  font-family: Mi;
+  src: url("/fonts/MiSansLatin-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Mi;
+  src: url("/fonts/MiSansLatin-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: Mi;
+  src: url("/fonts/MiSansLatin-Demibold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: Mi;
+  src: url("/fonts/MiSansLatin-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Mi;
+  src: url("/fonts/MiSansLatin-Heavy.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Myanmar;
+  src: url("/fonts/MiSansMyanmar-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Myanmar;
+  src: url("/fonts/MiSansMyanmar-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: Myanmar;
+  src: url("/fonts/MiSansMyanmar-Demibold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: Myanmar;
+  src: url("/fonts/MiSansMyanmar-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Myanmar;
+  src: url("/fonts/MiSansMyanmar-Heavy.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}

@@ -7,7 +7,7 @@ import {
   simulateGuardedTripTransitions,
   tripTransition,
   TRIP_START_EARLY_MINUTES,
-} from "../src/lib/trip";
+} from "../src/features/rides/trip";
 
 const now = new Date("2026-11-23T10:00:00+06:30");
 const soon = new Date("2026-11-23T11:00:00+06:30"); // 1h away

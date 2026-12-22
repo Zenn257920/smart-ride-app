@@ -3,7 +3,7 @@
  * Step 2 of email-OTP signup: check the 6-digit code.
  *
  * The stored row is consumed atomically (DELETE ... RETURNING) and the
- * guess is evaluated with evaluateOtpAttempt() from src/lib/otp.ts —
+ * guess is evaluated with evaluateOtpAttempt() from src/features/auth/server/otp.ts —
  * the same semantics as better-auth's atomicVerifyOTP: expired codes
  * are dead, a code dies after 5 wrong guesses, and a wrong guess with
  * attempts left restores the row with the counter incremented.
@@ -19,7 +19,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { verification } from "@/db/schema";
-import { jsonError } from "@/lib/api-helpers";
+import { jsonError } from "@/server/api-helpers";
 import {
   OTP_LENGTH,
   VERIFIED_TOKEN_TTL_MS,
@@ -28,7 +28,7 @@ import {
   normalizeEmail,
   otpIdentifier,
   verifiedIdentifier,
-} from "@/lib/otp";
+} from "@/features/auth/server/otp";
 
 const verifySchema = z.object({
   email: z.email({ message: "အီးမေးလ် မှားနေပါသည်။" }),

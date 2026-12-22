@@ -25,8 +25,8 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "../src/db";
 import { user } from "../src/db/schema";
-import { auth } from "../src/lib/auth";
-import { parseAdminEnv } from "../src/lib/admin-account";
+import { auth } from "../src/features/auth/server/auth";
+import { parseAdminEnv } from "../src/features/admin/admin-account";
 
 async function main() {
   let env: { email: string; password: string };

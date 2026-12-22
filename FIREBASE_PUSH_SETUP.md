@@ -52,21 +52,21 @@ const firebaseConfig = {
 
 ## Code built 2026-12-02 (not pushed — local only)
 
-- `src/lib/push-client.ts` — browser FCM: permission request, token
+- `src/features/notifications/push-client.ts` — browser FCM: permission request, token
   via `getToken` (VAPID key, explicit `/sw.js` registration), POST to
   /api/push/token; foreground `onMessage` reloads the bell list.
-- `src/components/PushEnableButton.tsx` — "Enable push notifications"
+- `src/features/notifications/PushEnableButton.tsx` — "Enable push notifications"
   in the notifications bell dropdown footer (EN/မြန်မာ strings in
-  `src/lib/i18n.tsx` as `push.*`).
+  `src/shared/i18n/en.ts` and `src/shared/i18n/my.ts` as `push.*`).
 - `src/app/api/push/token/route.ts` — POST upsert / DELETE one token,
   signed-in user only (401 without a session).
 - `src/db/schema.ts` — new `push_tokens` table (userId → user.id
   ON DELETE CASCADE, token unique).
-- `src/lib/push.ts` — `sendPushToUser(userId, {title, body})` via
+- `src/features/notifications/server/push.ts` — `sendPushToUser(userId, {title, body})` via
   firebase-admin, initialized lazily from `FIREBASE_SERVICE_ACCOUNT_JSON`;
   no-ops silently when the env var is absent; data-only messages;
   deletes tokens FCM reports as invalid.
-- `src/lib/notify.ts` — every in-app notification also attempts a push
+- `src/features/notifications/server/notify.ts` — every in-app notification also attempts a push
   (fire-and-forget, never blocks or breaks the caller).
 - `public/sw.js` — FCM background handling MERGED into the existing PWA
   worker (no separate firebase-messaging-sw.js: two workers cannot

@@ -1,37 +1,35 @@
 "use client";
 
-import { REQUEST_LIST_FALLBACK_MS, useAutoRefresh } from "@/lib/use-auto-refresh";
+import {
+  REQUEST_LIST_FALLBACK_MS,
+  useAutoRefresh,
+} from "@/features/notifications/use-auto-refresh";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useSession } from "@/lib/auth-client";
-import AuthGuard from "@/components/AuthGuard";
-import RoleGuard from "@/components/RoleGuard";
-import BookingModal from "@/components/BookingModal";
-import RequestReceipt from "@/components/RequestReceipt";
-import LocationField from "@/components/LocationField";
-import PricePreview from "@/components/PricePreview";
-import { RefreshCw, X } from "lucide-react";
-import { buildRequestReceipt, type RequestReceiptData } from "@/lib/receipt";
-import { TripBanner, YangonCover } from "@/components/TripLayout";
-import { readTripDraft } from "@/lib/trip-draft";
-import { useLanguage } from "@/lib/i18n";
-import {
-  apiFetch,
-  asArray,
-  fmtMMK,
-  fmtTime,
-  geocode,
-  localInputValue,
-  YANGON,
-  type GeocodeHit,
-  type LatLng,
-  type RideLike,
-  type RideRequestLike,
-} from "@/lib/api";
-import { resolveTypedLocation } from "@/lib/geocode-fallback";
+import { useSession } from "@/features/auth/auth-client";
+import AuthGuard from "@/features/auth/AuthGuard";
+import RoleGuard from "@/features/auth/RoleGuard";
+import BookingModal from "@/features/rides/BookingModal";
+import RequestReceipt from "@/features/ride-requests/RequestReceipt";
+import LocationField from "@/features/maps/LocationField";
+import PricePreview from "@/features/rides/PricePreview";
+import { RefreshCw } from "lucide-react";
+import { buildRequestReceipt, type RequestReceiptData } from "@/features/ride-requests/receipt";
+import { TripBanner, YangonCover } from "@/shared/layout/TripLayout";
+import { readTripDraft } from "@/features/rides/trip-draft";
+import { useLanguage } from "@/shared/i18n/i18n";
+import { apiFetch, asArray } from "@/shared/http";
+import { fmtMMK, fmtTime, localInputValue } from "@/shared/format";
+import { YANGON } from "@/features/maps/directions";
+import type { RideLike } from "@/features/rides/ride";
+import type { RideRequestLike } from "@/features/ride-requests/request";
+import { useTripLocations } from "@/features/maps/use-trip-locations";
+import { isFutureDeparture } from "@/features/rides/settlement";
+import { JoinRequestDialog } from "@/features/ride-requests/JoinRequestDialog";
+import { RequestCard } from "@/features/ride-requests/RequestCard";
 
-const RideMap = dynamic(() => import("@/components/RideMap"), {
+const RideMap = dynamic(() => import("@/features/maps/RideMap"), {
   ssr: false,
   loading: () => (
     <div className="flex h-80 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">Loading map…</div>
@@ -67,10 +65,12 @@ function RideRequestsInner() {
   const [receipt, setReceipt] = useState<RequestReceiptData | null>(null);
 
   // Create form
-  const [startLabel, setStartLabel] = useState("");
-  const [endLabel, setEndLabel] = useState("");
-  const [start, setStart] = useState<LatLng | null>(null);
-  const [end, setEnd] = useState<LatLng | null>(null);
+  const {
+    start, end, startLabel, endLabel, startField, endField, resolveLocations,
+    clearLocations,
+  } = useTripLocations();
+  const { onSelect: selectStart } = startField;
+  const { onSelect: selectEnd } = endField;
   const [departureTime, setDepartureTime] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [balance, setBalance] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
@@ -87,22 +87,14 @@ function RideRequestsInner() {
     const trip = readTripDraft("request");
     if (!trip) return;
     setTab("create");
-    setStart(trip.start);
-    setStartLabel(trip.start.label);
-    setEnd(trip.end);
-    setEndLabel(trip.end.label);
+    selectStart(trip.start);
+    selectEnd(trip.end);
     if (trip.departure) setDepartureTime(trip.departure);
     sessionStorage.removeItem("sr-request");
-  }, []);
+  }, [selectStart, selectEnd]);
 
   // Join modal
   const [joining, setJoining] = useState<RideRequestLike | null>(null);
-  const [joinStartLabel, setJoinStartLabel] = useState("");
-  const [joinEndLabel, setJoinEndLabel] = useState("");
-  const [joinStart, setJoinStart] = useState<LatLng | null>(null);
-  const [joinEnd, setJoinEnd] = useState<LatLng | null>(null);
-  const [joinError, setJoinError] = useState("");
-  const [joiningBusy, setJoiningBusy] = useState(false);
 
   const load = useAutoRefresh(async (trigger) => {
     try {
@@ -140,38 +132,12 @@ function RideRequestsInner() {
     e?.preventDefault();
     setCreateError("");
     setNotice("");
-    // Typed-only labels have no coords (LocationField sets them only
-    // onSelect) — resolve them with /api/geocode first, same as
-    // find-ride's search(). Only when nothing matches do we error,
-    // naming the field that failed.
-    let s = start;
-    let en = end;
-    if (!s && startLabel.trim()) {
-      const resolved = await resolveTypedLocation(startLabel, s, geocode);
-      if (resolved.coords) {
-        s = resolved.coords;
-        setStart(s);
-        if (resolved.label) setStartLabel(resolved.label);
-      }
-    }
-    if (!en && endLabel.trim()) {
-      const resolved = await resolveTypedLocation(endLabel, en, geocode);
-      if (resolved.coords) {
-        en = resolved.coords;
-        setEnd(en);
-        if (resolved.label) setEndLabel(resolved.label);
-      }
-    }
-    if (!s || !en) {
-      const missing = [
-        ...(!s ? [`${t("find.from")}${startLabel.trim() ? ` ("${startLabel.trim()}")` : ""}`] : []),
-        ...(!en ? [`${t("find.to")}${endLabel.trim() ? ` ("${endLabel.trim()}")` : ""}`] : []),
-      ];
-      setCreateError(t("req.missing", { missing: missing.join(" / ") }));
+    const locations = await resolveLocations(t("find.from"), t("find.to"));
+    if ("missing" in locations) {
+      setCreateError(t("req.missing", { missing: locations.missing }));
       return;
     }
-    // A6: departure must be in the future (server enforces this too).
-    if (Number.isNaN(new Date(departureTime).getTime()) || new Date(departureTime) <= new Date()) {
+    if (!isFutureDeparture(departureTime)) {
       setCreateError("Departure time must be in the future.");
       return;
     }
@@ -182,10 +148,10 @@ function RideRequestsInner() {
       setCheckingOffers(true);
       try {
         const q = new URLSearchParams({
-          startLat: String(s.lat),
-          startLng: String(s.lng),
-          endLat: String(en.lat),
-          endLng: String(en.lng),
+          startLat: String(locations.start.lat),
+          startLng: String(locations.start.lng),
+          endLat: String(locations.end.lat),
+          endLng: String(locations.end.lng),
           departureTime: new Date(departureTime).toISOString(),
         });
         const data = await apiFetch<unknown>(`/api/rides/search?${q.toString()}`);
@@ -227,11 +193,11 @@ function RideRequestsInner() {
         method: "POST",
         body: JSON.stringify({
           startLabel,
-          startLat: s.lat,
-          startLng: s.lng,
+          startLat: locations.start.lat,
+          startLng: locations.start.lng,
           endLabel,
-          endLat: en.lat,
-          endLng: en.lng,
+          endLat: locations.end.lat,
+          endLng: locations.end.lng,
           departureTime: new Date(departureTime).toISOString(),
         }),
       });
@@ -240,10 +206,7 @@ function RideRequestsInner() {
       const balanceAfter = await load();
       const built = balanceAfter != null ? buildRequestReceipt("create", data, balanceAfter) : null;
       if (built) setReceipt(built);
-      setStartLabel("");
-      setEndLabel("");
-      setStart(null);
-      setEnd(null);
+      clearLocations();
       setTab("mine");
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : t("req.createFail"));
@@ -252,61 +215,11 @@ function RideRequestsInner() {
     }
   }
 
-  async function joinRequest() {
-    // The modal only renders when joining is set; this is unreachable
-    // in practice, but TypeScript needs the null narrowing.
-    if (!joining) return;
-    // Same typed-label fallback as create: resolve with /api/geocode
-    // when coords are null, and name the field that failed.
-    let js = joinStart;
-    let je = joinEnd;
-    if (!js && joinStartLabel.trim()) {
-      const resolved = await resolveTypedLocation(joinStartLabel, js, geocode);
-      if (resolved.coords) {
-        js = resolved.coords;
-        setJoinStart(js);
-        if (resolved.label) setJoinStartLabel(resolved.label);
-      }
-    }
-    if (!je && joinEndLabel.trim()) {
-      const resolved = await resolveTypedLocation(joinEndLabel, je, geocode);
-      if (resolved.coords) {
-        je = resolved.coords;
-        setJoinEnd(je);
-        if (resolved.label) setJoinEndLabel(resolved.label);
-      }
-    }
-    if (!js || !je) {
-      const missing = [
-        ...(!js ? [`${t("req.pickup")}${joinStartLabel.trim() ? ` ("${joinStartLabel.trim()}")` : ""}`] : []),
-        ...(!je ? [`${t("req.dropoff")}${joinEndLabel.trim() ? ` ("${joinEndLabel.trim()}")` : ""}`] : []),
-      ];
-      setJoinError(t("req.missing", { missing: missing.join(" / ") }));
-      return;
-    }
-    setJoinError("");
-    setJoiningBusy(true);
-    try {
-      const data = await apiFetch<unknown>(`/api/ride-requests/${joining.id}/join`, {
-        method: "POST",
-        body: JSON.stringify({
-          startLabel: joinStartLabel,
-          startLat: js.lat,
-          startLng: js.lng,
-          endLabel: joinEndLabel,
-          endLat: je.lat,
-          endLng: je.lng,
-        }),
-      });
-      const balanceAfter = await load();
-      const built = balanceAfter != null ? buildRequestReceipt("join", data, balanceAfter) : null;
-      if (built) setReceipt(built);
-      setJoining(null);
-    } catch (err) {
-      setJoinError(err instanceof Error ? err.message : t("req.joinFail"));
-    } finally {
-      setJoiningBusy(false);
-    }
+  async function handleJoined(data: unknown) {
+    const balanceAfter = await load();
+    const built = balanceAfter != null ? buildRequestReceipt("join", data, balanceAfter) : null;
+    if (built) setReceipt(built);
+    setJoining(null);
   }
 
   async function leaveRequest(id: string) {
@@ -359,11 +272,9 @@ function RideRequestsInner() {
           markers={markers}
           onPick={(lat, lng) => {
             if (!start) {
-              setStart({ lat, lng });
-              setStartLabel(t("req.pickedOnMap"));
+              startField.onSelect({ lat, lng, label: t("req.pickedOnMap") });
             } else if (!end) {
-              setEnd({ lat, lng });
-              setEndLabel(t("req.pickedOnMap"));
+              endField.onSelect({ lat, lng, label: t("req.pickedOnMap") });
             }
           }}
           planner
@@ -402,28 +313,12 @@ function RideRequestsInner() {
                 <LocationField
                   id="reqStartLocation"
                   label={t("find.from")}
-                  value={startLabel}
-                  onChange={(v) => {
-                    setStartLabel(v);
-                    setStart(null);
-                  }}
-                  onSelect={(h: GeocodeHit) => {
-                    setStartLabel(h.label);
-                    setStart({ lat: h.lat, lng: h.lng });
-                  }}
+                  {...startField}
                 />
                 <LocationField
                   id="reqEndLocation"
                   label={t("find.to")}
-                  value={endLabel}
-                  onChange={(v) => {
-                    setEndLabel(v);
-                    setEnd(null);
-                  }}
-                  onSelect={(h: GeocodeHit) => {
-                    setEndLabel(h.label);
-                    setEnd({ lat: h.lat, lng: h.lng });
-                  }}
+                  {...endField}
                 />
                 <div>
                   <label htmlFor="reqDepartureTime" className="label">
@@ -502,36 +397,13 @@ function RideRequestsInner() {
                     const isMine = (req.passengerId ?? req.passenger_id) === myId;
                     const joined = (req.passengers ?? []).some((p) => (p.passengerId ?? p.passenger_id ?? p.id) === myId);
                     return (
-                      <article key={req.id} className="card">
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="min-w-0 font-medium">
-                            {req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}
-                          </p>
-                          <span className="badge shrink-0">{req.status ?? "open"}</span>
-                        </div>
-                        <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                          {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"} ·{" "}
-                          {t("req.riders", { n: (req.passengers ?? []).length || req.passengerCount || 1 })}
-                        </p>
-                        <p className="mt-2 text-sm">
-                          {t("req.estimated")}: <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>
-                          {(req.prepaidAmount ?? req.prepaid_amount)
-                            ? ` · ${t("req.prepaid", { amount: fmtMMK(req.prepaidAmount ?? req.prepaid_amount) })}`
-                            : ""}
-                        </p>
+                      <RequestCard key={req.id} request={req} badge={req.status ?? "open"} showPrepayment>
                         <div className="mt-4 flex flex-wrap gap-2">
                           {!isMine && !joined && req.status === "open" ? (
                             <button
                               type="button"
                               className="btn-primary"
-                              onClick={() => {
-                                setJoining(req);
-                                setJoinError("");
-                                setJoinStart(null);
-                                setJoinEnd(null);
-                                setJoinStartLabel("");
-                                setJoinEndLabel("");
-                              }}
+                              onClick={() => setJoining(req)}
                             >
                               {t("req.join")}
                             </button>
@@ -547,7 +419,7 @@ function RideRequestsInner() {
                             </button>
                           ) : null}
                         </div>
-                      </article>
+                      </RequestCard>
                     );
                   })}
                 </div>
@@ -555,85 +427,9 @@ function RideRequestsInner() {
             </div>
           )}
 
-          {joining ? (
-            <div
-              className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
-              role="dialog"
-              aria-modal="true"
-              aria-label={t("req.joinTitle")}
-            >
-              <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-lg font-medium">{t("req.joinTitle")}</h2>
-                  <button
-                    type="button"
-                    onClick={() => setJoining(null)}
-                    aria-label={t("common.close")}
-                    className="inline-flex items-center justify-center rounded-full px-2 py-1 text-forest/60 hover:bg-mint-soft dark:text-mint/60"
-                  >
-                    <X aria-hidden className="h-4 w-4" />
-                  </button>
-                </div>
-                <p className="mt-2 text-sm">
-                  {joining.startLabel ?? joining.start_label} → {joining.endLabel ?? joining.end_label}
-                </p>
-                <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                  {t("req.joinEstTotal", {
-                    amount: fmtMMK(joining.estimatedPrice ?? joining.estimated_price),
-                    n: (joining.passengers ?? []).length + 1,
-                  })}
-                </p>
-                <div className="mt-4 space-y-4">
-                  <LocationField
-                    id="joinStartLocation"
-                    label={t("req.yourPickup")}
-                    value={joinStartLabel}
-                    onChange={(v) => {
-                      setJoinStartLabel(v);
-                      setJoinStart(null);
-                    }}
-                    onSelect={(h: GeocodeHit) => {
-                      setJoinStartLabel(h.label);
-                      setJoinStart({ lat: h.lat, lng: h.lng });
-                    }}
-                  />
-                  <LocationField
-                    id="joinEndLocation"
-                    label={t("req.yourDropoff")}
-                    value={joinEndLabel}
-                    onChange={(v) => {
-                      setJoinEndLabel(v);
-                      setJoinEnd(null);
-                    }}
-                    onSelect={(h: GeocodeHit) => {
-                      setJoinEndLabel(h.label);
-                      setJoinEnd({ lat: h.lat, lng: h.lng });
-                    }}
-                  />
-                  <PricePreview
-                    start={joinStart}
-                    end={joinEnd}
-                    passengerCount={(joining.passengers ?? []).length + 1}
-                    label={t("req.sharePreview")}
-                  />
-                  <p className="text-xs text-forest/60 dark:text-mint/60">{t("req.compatNote")}</p>
-                  {joinError ? (
-                    <p role="alert" className="rounded-[12px] bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">
-                      {joinError}
-                    </p>
-                  ) : null}
-                  <div className="flex gap-3">
-                    <button type="button" className="btn-outline flex-1 py-3.5" onClick={() => setJoining(null)}>
-                      {t("common.cancel")}
-                    </button>
-                    <button type="button" className="btn-primary flex-1 py-3.5 text-base" disabled={joiningBusy} onClick={joinRequest}>
-                      {joiningBusy ? t("req.joining") : t("req.joinBtn")}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
+          {joining && (
+            <JoinRequestDialog request={joining} onClose={() => setJoining(null)} onJoined={handleJoined} />
+          )}
           {bookingOffer ? (
             <BookingModal
               ride={bookingOffer}

@@ -16,10 +16,10 @@ import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { user, walletTransactions } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { notifyUser } from "@/lib/notify";
-import { validateTopupPayload } from "@/lib/payment-settings";
-import { addTransaction } from "@/lib/wallet";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { notifyUser } from "@/features/notifications/server/notify";
+import { validateTopupPayload } from "@/features/wallet/payment-settings";
+import { addTransaction } from "@/features/wallet/server/wallet";
 
 export async function GET() {
   const sessionUser = await getSessionUser();
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   if (!sessionUser) return jsonError("Unauthorized", 401);
 
   const body = await request.json().catch(() => null);
-  // Validation lives in src/lib/payment-settings.ts (single source of
+  // Validation lives in src/features/wallet/payment-settings.ts (single source of
   // truth, covered by tests/payment-settings.test.ts): amount >= 1000,
   // KBZPay|WavePay only, transaction ID required, screenshot optional
   // and capped at ~1MB. NOTE: "Cash" is no longer accepted here — a

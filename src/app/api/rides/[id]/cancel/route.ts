@@ -1,7 +1,7 @@
 /**
  * POST /api/rides/:id/cancel — the driver cancels their own offered ride.
  * Status -> 'cancelled'. Each confirmed e-wallet passenger is refunded
- * under the cancellation policy (src/lib/money, D6): full totalPrice
+ * under the cancellation policy (src/features/wallet/cancellation): full totalPrice
  * until 3h before departure, half the fare + full app fee inside 3h;
  * after departure no cancel at all (the ride is completed instead).
  * The driver is the canceller, so on a late cancel they are debited the
@@ -12,11 +12,15 @@ import { NextResponse } from "next/server";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, rides } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { getAdminUserId } from "@/lib/admin-wallet";
-import { cancelBookingDeltasForPolicy, cancelPolicy, passengerRefundForPolicy } from "@/lib/money";
-import { addTransaction } from "@/lib/wallet";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { getAdminUserId } from "@/features/wallet/server/admin-wallet";
+import {
+  cancelBookingDeltasForPolicy,
+  cancelPolicy,
+  passengerRefundForPolicy,
+} from "@/features/wallet/cancellation";
+import { addTransaction } from "@/features/wallet/server/wallet";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 export async function POST(
   _request: Request,
@@ -45,7 +49,7 @@ export async function POST(
   }
   // A4 + D6: after departure there is no cancel at all — the ride
   // should be completed instead. Before that, free full refund until
-  // 3h before departure, partial refund inside 3h (see src/lib/money).
+  // 3h before departure, partial refund inside 3h (see src/features/wallet/ledger).
   const gated = cancelPolicy(ride.departureTime);
   if (!gated.allowed) return jsonError(gated.error, 409);
   const policy = { kind: gated.kind };

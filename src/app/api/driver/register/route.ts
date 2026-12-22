@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { drivers } from "@/db/schema";
-import { getSessionUser, jsonError, requireRole } from "@/lib/api-helpers";
+import { getSessionUser, jsonError, requireRole } from "@/server/api-helpers";
 
 const registerSchema = z.object({
   licenseNumber: z.string().min(1),

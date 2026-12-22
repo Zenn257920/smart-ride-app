@@ -9,8 +9,8 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { paymentSettings } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { PAYMENT_PROVIDERS } from "@/lib/payment-settings";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { PAYMENT_PROVIDERS } from "@/features/wallet/payment-settings";
 
 export async function GET() {
   const sessionUser = await getSessionUser();

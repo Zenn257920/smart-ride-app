@@ -8,10 +8,10 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { requestPassengers, rideRequests } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
-import { addTransaction } from "@/lib/wallet";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
+import { addTransaction } from "@/features/wallet/server/wallet";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 export async function POST(
   _request: Request,

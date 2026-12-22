@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildRequestReceipt } from "../src/lib/receipt";
+import { buildRequestReceipt } from "../src/features/ride-requests/receipt";
 
 function src(rel: string): string {
   return readFileSync(join(process.cwd(), "src", rel), "utf8");
@@ -165,7 +165,7 @@ describe("a later join refunds earlier members the exact difference", () => {
 
 describe("expiry refunds every member in full exactly once", () => {
   test("expiry is gated on a guarded open -> expired flip", () => {
-    const expiry = src("lib/request-expiry.ts");
+    const expiry = src("features/ride-requests/server/request-expiry.ts");
     expect(expiry).toContain('eq(rideRequests.status, "open")');
     expect(expiry).toContain("if (!flipped) continue;");
     // Only the read that flips refunds; a second read matches 0 rows.
@@ -180,7 +180,7 @@ describe("expiry refunds every member in full exactly once", () => {
 
 describe("receipt wiring", () => {
   test("both join entry points render the receipt from the response + fresh balance", () => {
-    for (const page of ["components/BookRide.tsx", "app/ride-requests/page.tsx"]) {
+    for (const page of ["features/rides/BookRide.tsx", "app/ride-requests/page.tsx"]) {
       const s = src(page);
       expect(s).toContain("RequestReceipt");
       expect(s).toContain('buildRequestReceipt("join"');
@@ -210,7 +210,7 @@ describe("receipt wiring", () => {
     expect(page).toContain("totalRefunded");
     expect(page).toContain('t("req.leftRefund", { amount: fmtMMK(refunded) })');
     expect(page).toContain('t("req.cancelledRefund"');
-    expect(src("lib/i18n.tsx")).toContain("ပြန်အမ်းပါမည်");
+    expect(src("shared/i18n/my.ts")).toContain("ပြန်အမ်းပါမည်");
     const cancel = src("app/api/ride-requests/[id]/cancel/route.ts");
     expect(cancel).toContain("refunded,");
     const leave = src("app/api/ride-requests/[id]/leave/route.ts");
@@ -218,7 +218,7 @@ describe("receipt wiring", () => {
   });
 
   test("receipt component shows breakdown, balances and next steps (amounts only, no phones)", () => {
-    const comp = src("components/RequestReceipt.tsx");
+    const comp = src("features/ride-requests/RequestReceipt.tsx");
     expect(comp).toContain("fmtMMK(receipt.fareShare)");
     expect(comp).toContain("fmtMMK(receipt.appFee)");
     expect(comp).toContain("fmtMMK(receipt.totalPaid)");
@@ -227,7 +227,7 @@ describe("receipt wiring", () => {
     for (const key of ["receipt.waiting", "receipt.note2", "receipt.viewRequest"]) {
       expect(comp).toContain(`t("${key}")`);
     }
-    const copy = src("lib/i18n.tsx");
+    const copy = src("shared/i18n/my.ts");
     expect(copy).toContain("ယာဉ်မောင်း လက်ခံဖို့ စောင့်နေပါတယ်");
     expect(copy).toContain("ပြန်အမ်းပါမည်");
     expect(copy).toContain("တောင်းဆိုမှု ကြည့်မယ်");

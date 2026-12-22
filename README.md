@@ -1,12 +1,11 @@
 # Smart Ride — Shared Rides for Myanmar
 
-A carpooling web app that matches passengers travelling in the same
-direction into one shared ride, splits the fare fairly by route share, and
-holds payment in escrow until a driver accepts.
+Smart Ride lets passengers book a seat on a driver’s offer or create a shared
+request for other passengers to join. The app splits fares by route overlap.
 
 **Live:** [smart-ride-app-eight.vercel.app](https://smart-ride-app-eight.vercel.app)
 
-## How It Works
+## How shared requests work
 
 1. A **passenger** requests a ride from A to B. The app prices the whole
    trip once — base fare plus a per-kilometre rate — and the passenger
@@ -14,8 +13,8 @@ holds payment in escrow until a driver accepts.
 2. Other passengers whose routes overlap can **join** the same trip. The
    fare is re-split by each rider's share of the route, and anyone whose
    share drops is refunded the difference automatically.
-3. A **driver** accepts the trip and is credited the fare, minus a 5% app
-   fee that goes to the admin wallet.
+3. When a **driver** accepts, they receive the fare share. The additional
+   5% app fee goes to the admin wallet.
 4. If no driver accepts before departure, every rider is refunded in full.
 
 ## Features
@@ -34,6 +33,23 @@ holds payment in escrow until a driver accepts.
 - **English and Myanmar** language toggle
 - Admin panel for app-fee reporting and oversight
 
+## Finding your way around
+
+Start with the [codebase guide](docs/architecture.md) for a walkthrough of booking,
+request matching, driver tracking, and payments. For push notifications, see
+[Firebase setup](FIREBASE_PUSH_SETUP.md).
+
+| Folder | Responsibility |
+| --- | --- |
+| `src/app/` | Next.js routes, page composition and API handlers |
+| `src/features/` | Feature components, hooks, models, business rules and services |
+| `src/shared/` | Common HTTP helpers, formatting, language and layout |
+| `src/server/` | Session and role checks, environment loading, rate limits and safe retries |
+| `src/db/` and `drizzle/` | Database client, schema and migrations |
+| `src/styles/` | Stylesheets imported in order by `src/app/sharedride.css` |
+| `tests/` | Vitest suites |
+| `scripts/` | Seeding, admin setup, migrations and smoke tests |
+
 ## Tech Stack
 
 | Layer | Choice |
@@ -44,16 +60,16 @@ holds payment in escrow until a driver accepts.
 | Maps | Leaflet with OpenStreetMap data |
 | Validation | Zod on API routes |
 | Notifications | Firebase Cloud Messaging |
-| Tests | Vitest (pricing and fare-split logic) |
+| Tests | Vitest and jsdom |
 | Hosting | Vercel |
 
 ## Getting Started
 
 ```bash
-npm install
+npm ci
 # create .env.local with the variables below
-npm run db:push     # create the tables
-npm run db:seed     # seed demo users, drivers, rides, and bookings
+npm run db:push     # apply the schema to a development database
+npm run db:seed     # optional, requires DEMO_PASSWORD for demo accounts
 npm run dev         # http://localhost:3000
 ```
 
@@ -64,27 +80,33 @@ npm run dev         # http://localhost:3000
 | `DATABASE_URL` | Neon Postgres connection string |
 | `BETTER_AUTH_SECRET` | Session signing secret |
 | `BETTER_AUTH_URL` | Canonical app URL |
-| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Password-reset email (Gmail SMTP) |
+| `SMTP_USER` / `SMTP_APP_PASSWORD` | Gmail SMTP for OTP and password resets. The `GMAIL_USER` / `GMAIL_APP_PASSWORD` aliases also work. |
+| `DEMO_PASSWORD` | Optional password for demo accounts created by the seed script |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Credentials used by `npx tsx scripts/create-admin.ts` when provisioning an administrator |
+| `NEXT_PUBLIC_CARTO_KEY` | Optional browser-visible key for the CARTO map provider |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Push notifications (service account) |
 
 Never commit real values — `.env.local` is gitignored.
 
 ## Scripts
 
+Run `npm run check` for local verification. The unit tests use mocks or in-memory data and do not require a live database. The production build loads the database and authentication configuration.
+
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Start the development server |
 | `npm run build` | Production build |
-| `npm run test` | Run the Vitest suite |
+| `npm test` | Run the Vitest suite |
+| `npm run typecheck` | Check types, including unused locals and parameters |
+| `npm run check` | Run type checking, lint and tests in sequence |
 | `npm run lint` | Lint the codebase |
 | `npm run db:push` | Push the Drizzle schema to the database |
 | `npm run db:seed` | Seed demo data |
 
-## Money Rules
+## Payment rules
 
-- Joining or creating a ride **prepays into escrow** immediately.
-- The driver is credited **only when they accept** the trip.
-- When a new rider joins and the split changes, members whose share drops
-  are refunded; nobody is charged extra when a share rises.
-- No driver by departure time means a **full refund** to every rider.
-- Cash rides are settled in cash and carry no app fee.
+- A request holds each rider’s prepayment until a driver accepts. Expiry refunds the members.
+- A direct wallet booking credits the driver and admin when the booking is confirmed.
+- When another rider joins, a lower share triggers a refund. The driver returns the fare difference and the admin wallet returns the fee difference.
+- The driver collects cash bookings in person. Cash creates no wallet entries.
+- Completing a ride records attendance. It never pays the driver a second time.

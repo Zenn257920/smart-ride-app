@@ -10,11 +10,11 @@ import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { bookings, drivers, ratings, requestPassengers, rideRequests, rides, user } from "@/db/schema";
-import { getSessionUser, jsonError, parseDate, requireRole } from "@/lib/api-helpers";
-import { routeMatcher } from "@/lib/matching";
-import { isFutureDeparture } from "@/lib/money";
-import { notifyUser } from "@/lib/notify";
-import { scoreRequestsAgainstTrip } from "@/lib/request-matching";
+import { getSessionUser, jsonError, parseDate, requireRole } from "@/server/api-helpers";
+import { routeMatcher } from "@/features/matching/route-matcher";
+import { isFutureDeparture } from "@/features/rides/settlement";
+import { notifyUser } from "@/features/notifications/server/notify";
+import { scoreRequestsAgainstTrip } from "@/features/ride-requests/request-matching";
 
 const offerRideSchema = z.object({
   startLabel: z.string().min(1),
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
         const list = passengerMap.get(b.rideId) ?? [];
         // D3: the viewer IS the driver of this ride and the booking is
         // confirmed, so the passenger's phone is visible to them
-        // (see src/lib/contact-privacy.ts). Cancelled passengers are
+        // (see src/features/rides/contact-privacy.ts). Cancelled passengers are
         // never in this list at all.
         list.push({
           id: b.passengerId,

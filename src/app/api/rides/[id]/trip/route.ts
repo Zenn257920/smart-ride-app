@@ -3,7 +3,7 @@
  * in-trip states: { action: "start" } (scheduled -> started) or
  * { action: "arrive" } (started -> arrived).
  *
- * Rules (see src/lib/trip.ts):
+ * Rules (see src/features/rides/trip.ts):
  * - Only the ride's driver, only for rides still 'open'/'full'.
  * - "Start trip" only within 2 hours before departure (a driver may
  *   leave a little early for pickup, but may not start a trip days
@@ -23,9 +23,9 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { bookings, rides } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { canArriveTrip, canStartTrip, tripTransition } from "@/lib/trip";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { canArriveTrip, canStartTrip, tripTransition } from "@/features/rides/trip";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 const tripSchema = z.object({
   action: z.enum(["start", "arrive"]),

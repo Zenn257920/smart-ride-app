@@ -6,16 +6,16 @@
  * start and a destination". Find-ride's search() already fixed this
  * inline (batch 1): it geocodes a typed label when coords are null
  * and uses the first hit. The same fallback now lives in
- * src/lib/geocode-fallback.ts and is used by the ride-requests create
+ * src/features/maps/geocode-fallback.ts and is used by the ride-requests create
  * form + join modal and the offer-ride form. The Yangon gazetteer
- * (src/lib/yangon-places.ts) must resolve the reported case,
+ * (src/features/maps/yangon-places.ts) must resolve the reported case,
  * "လှည်းတန်း", from its Burmese name.
  */
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveTypedLocation } from "../src/lib/geocode-fallback";
-import { localMatches } from "../src/lib/yangon-places";
+import { resolveTypedLocation } from "../src/features/maps/geocode-fallback";
+import { localMatches } from "../src/features/maps/yangon-places";
 
 function src(rel: string): string {
   return readFileSync(join(process.cwd(), "src", rel), "utf8");
@@ -95,19 +95,21 @@ describe("Yangon gazetteer — လှည်းတန်း", () => {
 describe("auto-geocode is wired into the submit paths", () => {
   test("ride-requests create + join resolve typed labels", () => {
     const p = src("app/ride-requests/page.tsx");
-    expect(p).toContain("resolveTypedLocation");
+    expect(p).toContain("useTripLocations()");
+    expect(src("features/ride-requests/JoinRequestDialog.tsx")).toContain("useTripLocations()");
+    expect(src("features/maps/use-trip-locations.ts")).toContain("resolveTypedLocation");
     expect(p).not.toContain("Please pick both a start and a destination");
     expect(p).not.toContain("Please pick your own start and destination");
   });
 
   test("offer-ride resolves typed labels", () => {
-    expect(src("app/offer-ride/page.tsx")).toContain("resolveTypedLocation");
+    expect(src("app/offer-ride/page.tsx")).toContain("useTripLocations()");
   });
 
   test("find-ride still auto-geocodes typed labels (no regression)", () => {
     expect(src("app/find-ride/page.tsx")).toContain("<BookRide");
-    expect(src("components/BookRide.tsx")).toContain("<PlacePicker");
-    const picker = src("components/PlacePicker.tsx");
+    expect(src("features/rides/BookRide.tsx")).toContain("<PlacePicker");
+    const picker = src("features/maps/PlacePicker.tsx");
     expect(picker).toContain("await geocode(q)");
     expect(picker).toContain("onSelect(hits[0])");
     expect(picker).toContain("YANGON_PLACES.filter");

@@ -5,7 +5,7 @@
  * via requireAdmin (DB row), so hiding the link never grants access.
  */
 import { NextResponse } from "next/server";
-import { getSessionUser, jsonError, requireAdmin } from "@/lib/api-helpers";
+import { getSessionUser, jsonError, requireAdmin } from "@/server/api-helpers";
 
 export async function GET() {
   const sessionUser = await getSessionUser();

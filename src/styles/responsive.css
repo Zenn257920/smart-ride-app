@@ -1,0 +1,135 @@
+@media (max-height:840px) and (min-width:768px) {
+  :root { --header:68px; --pad:21px }
+  .sr-panel { top:20px; max-height:calc(100% - 40px) }
+  .sr-banner { height:118px }
+  .sr-fields>button:not(.sr-swap) { min-height:59px }
+  .sr-fields span { padding:7px 0 }
+  .sr-fields i:after { height:32px }
+  .sr-row { min-height:61px; padding:8px 0 }
+  .sr-history { margin-top:17px }
+  .sr-options { margin:12px 0 14px }
+  .sr-options button { min-height:43px }
+  .sr-search { min-height:48px }
+}
+@media (max-height:750px) and (min-width:768px) {
+  .sr-panel { top:14px; max-height:calc(100% - 28px) }
+  .sr-banner { height:105px }
+  .sr-planner { padding:15px 20px 8px }
+  .sr-planner>.sr-row:last-child { display:none }
+}
+@media (max-width:1040px) {
+  .sr-actions { gap:10px }
+  .sr-actions:has(.sr-bell) .sr-account svg { margin-left:-6px }
+  .sr-brand { font-size:21px }
+  .sr-brand:before { width:33px }
+  .sr-nav { gap:18px }
+  .sr-nav a { font-size:14px; gap:6px }
+  .sr-account { font-size:13px }
+  :lang(my) .sr-nav a { font-size:11px }
+}
+@media (min-width:768px) and (max-width:910px) {
+  .sr-nav a svg,.sr-account span:first-child,.sr-account svg,.sr-actions:has(.sr-login) .sr-account span:first-child { display:none }
+  .sr-actions:has(.sr-login) .sr-account svg { display:block }
+  .sr-actions:has(.sr-login) .sr-account span:first-child { display:block }
+  .sr-art .sr-time { font-size:11px; padding:8px }
+}
+@media (max-width:767px) {
+  :root { --header:60px; --pad:20px; --gap:16px; --bottom:calc(65px + env(safe-area-inset-bottom)) }
+  .sr-brand { gap:6px; font-size:20px }
+  .sr-actions { gap:9px }
+  .sr-bell,.sr-avatar { width:34px; height:34px }
+  .sr-bell { border:0 }
+  .sr-account { font-size:12px; gap:3px }
+  .sr-login,.sr-admin-link { font-size:12px; padding:8px }
+  .sr-mobile {
+    display:flex;
+    position:fixed;
+    z-index:40;
+    bottom:0;
+    width:100%;
+    background:var(--paper);
+    height:var(--bottom);
+    padding-bottom:env(safe-area-inset-bottom);
+    gap:0;
+    box-shadow:0 -3px 16px #203d2a0d;
+    border-top:1px solid var(--line);
+  }
+  .sr-mobile a { flex:1; flex-direction:column; justify-content:center; gap:3px; font-size:12px }
+  .sr-mobile a[aria-current]:after { top:0; width:40px }
+  .sr-workspace { height:auto; padding-bottom:var(--bottom); background:var(--paper); min-height:calc(100dvh - var(--header)) }
+  .sr-map,.sr-cover { height:clamp(238px,36dvh,400px); position:relative; left:0; overflow:hidden }
+  .sr-art { top:47%; width:min(120cqw,calc((100cqh - 140px) * 1.88)) }
+  .sr-art strong,.leaflet-tooltip.sr-map-label { font-size:12px; padding:8px 10px }
+  .sr-art .sr-time,.leaflet-tooltip.sr-time { font-size:11px; padding:8px 9px; gap:4px }
+  .sr-art .sr-time svg { width:14px }
+  .sr-start { width:18px; height:18px; border-width:3px; box-shadow:0 0 0 6px #219c6330 }
+  .sr-pin .sr-start { margin:4px }
+  .sr-end { width:23px; height:23px; transform:translateY(-15px) rotate(-45deg) }
+  .sr-end:after { width:7px; height:7px }
+  .sr-pin .sr-end { margin-left:1px }
+  .sr-origin strong { bottom:25px }
+  .sr-arrival strong { top:16px }
+  .sr-explore,.sr-tools { right:12px; bottom:36px }
+  .sr-explore { top:10px; bottom:auto; font-size:11px; padding:8px; gap:4px }
+  .sr-tools div { display:none }
+  .sr-tools button { width:40px; height:40px }
+  .sr-tile-loader [role=status] { left:50% }
+  .sr-picking { left:50%; font-size:12px; padding:9px 12px }
+  .sr-panel { position:relative; left:0; top:0; max-height:none; margin-top:-18px; width:100%; border-radius:23px 23px 0 0; box-shadow:0 -4px 16px #203d2a0c; overflow:visible }
+  .sr-banner { height:96px; background-position:right bottom; background-size:100% 108px; padding-bottom:9px; border-radius:23px 23px 0 0 }
+  .sr-banner h1 { font-size:26px }
+  .sr-banner span { font-size:12px; margin-top:5px }
+  .sr-planner { padding-top:16px }
+  .sr-fields>button:not(.sr-swap) { min-height:55px; font-size:15px }
+  .sr-fields span { padding:6px 0 }
+  .sr-fields i:after { height:29px }
+  .sr-options { gap:8px; margin:11px 0 13px }
+  .sr-options button { min-height:43px; padding:0 10px; gap:6px }
+  .sr-search { min-height:48px; padding:10px }
+  .sr-history { margin-top:18px }
+  .sr-secondary .sr-cover { display:none }
+  .sr-secondary .sr-panel { margin:0; box-shadow:none; border-radius:0 }
+
+  .sr-metrics { grid-template-columns:1fr 1fr; gap:10px }
+  .sr-metrics .sr-balance { grid-column:1/-1 }
+  .sr-metrics>* { padding:16px }
+  .sr-operations .sr-tabs button { padding-inline:6px; font-size:13px }
+  .sr-operations section .card,.sr-intro { padding:16px }
+  .sr-admin { gap:4px; padding:0 10px }
+  .sr-admin .sr-brand { font-size:17px; gap:4px }
+  .sr-admin .sr-brand:before { width:27px }
+  .sr-admin .sr-admin-link { background:none; padding:0 }
+  .sr-admin>div { gap:4px }
+  .sr-auth { padding-top:16px }
+  .sr-auth>.card { padding:20px }
+  .sr-auth>.card:before { margin:-20px -20px 18px }
+  .sr-auth .page-title { font-size:25px }
+  .sr-map .leaflet-control-attribution { font-size:9px; margin-bottom:18px }
+  body:has(.sr-mobile) footer { padding-bottom:var(--bottom) }
+}
+@media (min-width:461px) and (max-width:767px) {
+  .sr-banner { height:120px; background-color:#fbfbef; background-size:auto 126px }
+}
+@media (max-width:374px) {
+  .sr-brand { font-size:18px }
+  .sr-account span:first-child,.sr-account svg { display:none }
+  .sr-actions:has(.sr-login) .sr-account span:first-child { display:block }
+  .sr-banner h1 { font-size:22px }
+  .sr-banner span { font-size:11px }
+  .sr-planner { padding-inline:14px }
+  .sr-options button { font-size:13px }
+  .sr-actions { gap:5px }
+  .sr-admin .sr-brand:before { display:none }
+}
+
+html:not([data-theme=dark]) :is(.page-wrap,.sr-panel,[role=dialog]) :is(.text-forest\/60,.text-forest\/70,.section-sub) { color:#58675f }
+.sr-account:focus-visible .sr-avatar { outline:3px solid #48ac82 }
+.sr-fields>button:hover { color:var(--green) }
+@media (max-width:767px) {
+  .sr-cover-line { stroke-width:16 }
+  .sr-cover-line use { stroke-width:10 }
+  .sr-map .leaflet-control-attribution { max-width:100vw }
+  .sr-map .sr-tools { bottom:50px }
+  .sr-panel .sr-banner { overflow:hidden }
+  [role=dialog] .btn-primary, [role=dialog] .btn-outline { padding-inline:10px }
+}

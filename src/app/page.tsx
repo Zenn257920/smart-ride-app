@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "@/lib/auth-client";
-import BookRide from "@/components/BookRide";
+import { useSession } from "@/features/auth/auth-client";
+import BookRide from "@/features/rides/BookRide";
 
 export default function Home() {
   const { data: session, isPending } = useSession();

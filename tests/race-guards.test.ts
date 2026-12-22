@@ -6,7 +6,7 @@ import {
   runIdempotent,
   IN_FLIGHT_ERROR,
   type StoredResponse,
-} from "../src/lib/idempotency";
+} from "../src/server/idempotency";
 import {
   guardedDecrement,
   guardedDecrementN,
@@ -17,9 +17,9 @@ import {
   simulateGuardedDecrementsN,
   simulateGuardedRideCancels,
   withdrawWouldOverdraw,
-} from "../src/lib/race-guards";
-import { multiSeatAmounts } from "../src/lib/money";
-import { createRateLimiter, createTtlCache } from "../src/lib/rate-limit";
+} from "../src/server/race-guards";
+import { multiSeatAmounts } from "../src/features/wallet/ledger";
+import { createRateLimiter, createTtlCache } from "../src/server/rate-limit";
 
 describe("A3: guarded seat decrement can never go below zero", () => {
   test("one seat, two racing attempts: exactly one succeeds, zero left", () => {

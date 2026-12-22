@@ -8,22 +8,13 @@
  * via a pre-check, and the migration journal row is recorded so a future
  * `drizzle-kit migrate` will not re-apply it.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { neon } from "@neondatabase/serverless";
+import { getDatabaseUrl, loadLocalEnv } from "../src/server/environment";
 
-const envPath = resolve(process.cwd(), ".env.local");
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, "utf8").split("\n")) {
-    const match = line.match(/^\s*([A-Z_]+)=(.*)$/);
-    if (match && !process.env[match[1]]) {
-      process.env[match[1]] = match[2].trim().replace(/^["']|["']$/g, "");
-    }
-  }
-}
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-
-const sql = neon(process.env.DATABASE_URL);
+loadLocalEnv();
+const sql = neon(getDatabaseUrl());
 
 async function main() {
   const file = resolve(process.cwd(), process.argv[2] || "drizzle/0000_huge_arclight.sql");

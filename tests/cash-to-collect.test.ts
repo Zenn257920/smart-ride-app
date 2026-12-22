@@ -4,7 +4,7 @@ import {
   cashToCollectForRide,
   cashToCollectTotal,
   type CashToCollectBooking,
-} from "../src/lib/money";
+} from "../src/features/wallet/cash-collection";
 
 const b = (
   overrides: Partial<CashToCollectBooking>,

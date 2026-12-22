@@ -2,33 +2,26 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { TripBanner } from "@/components/TripLayout";
+import { TripBanner } from "@/shared/layout/TripLayout";
 import Link from "next/link";
-import { useSession } from "@/lib/auth-client";
-import AuthGuard from "@/components/AuthGuard";
-import RoleGuard from "@/components/RoleGuard";
-import LocationField from "@/components/LocationField";
-import PricePreview from "@/components/PricePreview";
-import RideCard from "@/components/RideCard";
+import { useSession } from "@/features/auth/auth-client";
+import AuthGuard from "@/features/auth/AuthGuard";
+import RoleGuard from "@/features/auth/RoleGuard";
+import LocationField from "@/features/maps/LocationField";
+import PricePreview from "@/features/rides/PricePreview";
+import RideCard from "@/features/rides/RideCard";
 import { CircleCheck } from "lucide-react";
-import { useLanguage } from "@/lib/i18n";
-import {
-  apiFetch,
-  asArray,
-  fetchRoute,
-  fmtMMK,
-  fmtTime,
-  geocode,
-  localInputValue,
-  YANGON,
-  type GeocodeHit,
-  type LatLng,
-  type RideLike,
-  type RideRequestLike,
-} from "@/lib/api";
-import { resolveTypedLocation } from "@/lib/geocode-fallback";
+import { useLanguage } from "@/shared/i18n/i18n";
+import { apiFetch, asArray } from "@/shared/http";
+import { fetchRoute, YANGON } from "@/features/maps/directions";
+import { localInputValue } from "@/shared/format";
+import type { RideLike } from "@/features/rides/ride";
+import type { RideRequestLike } from "@/features/ride-requests/request";
+import { useTripLocations } from "@/features/maps/use-trip-locations";
+import { isFutureDeparture } from "@/features/rides/settlement";
+import { RequestCard } from "@/features/ride-requests/RequestCard";
 
-const RideMap = dynamic(() => import("@/components/RideMap"), {
+const RideMap = dynamic(() => import("@/features/maps/RideMap"), {
   ssr: false,
   loading: () => <div className="flex h-80 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">…</div>,
 });
@@ -49,10 +42,9 @@ function OfferRideInner() {
   const { t } = useLanguage();
   const [driverChecked, setDriverChecked] = useState(false);
   const [isDriver, setIsDriver] = useState(false);
-  const [startLabel, setStartLabel] = useState("");
-  const [endLabel, setEndLabel] = useState("");
-  const [start, setStart] = useState<LatLng | null>(null);
-  const [end, setEnd] = useState<LatLng | null>(null);
+  const {
+    start, end, startLabel, endLabel, startField, endField, resolveLocations,
+  } = useTripLocations();
   const [departureTime, setDepartureTime] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [carModel, setCarModel] = useState("");
   const [carPlate, setCarPlate] = useState("");
@@ -164,38 +156,12 @@ function OfferRideInner() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    // Typed-only labels have no coords (LocationField sets them only
-    // onSelect) — resolve them with /api/geocode first, same as
-    // find-ride's search(). Only when nothing matches do we error,
-    // naming the field that failed.
-    let s = start;
-    let en = end;
-    if (!s && startLabel.trim()) {
-      const resolved = await resolveTypedLocation(startLabel, s, geocode);
-      if (resolved.coords) {
-        s = resolved.coords;
-        setStart(s);
-        if (resolved.label) setStartLabel(resolved.label);
-      }
-    }
-    if (!en && endLabel.trim()) {
-      const resolved = await resolveTypedLocation(endLabel, en, geocode);
-      if (resolved.coords) {
-        en = resolved.coords;
-        setEnd(en);
-        if (resolved.label) setEndLabel(resolved.label);
-      }
-    }
-    if (!s || !en) {
-      const missing = [
-        ...(!s ? [`${t("find.from")}${startLabel.trim() ? ` ("${startLabel.trim()}")` : ""}`] : []),
-        ...(!en ? [`${t("find.to")}${endLabel.trim() ? ` ("${endLabel.trim()}")` : ""}`] : []),
-      ];
-      setError(t("find.missing", { missing: missing.join(" / ") }));
+    const locations = await resolveLocations(t("find.from"), t("find.to"));
+    if ("missing" in locations) {
+      setError(t("find.missing", { missing: locations.missing }));
       return;
     }
-    // A6: departure must be in the future (server enforces this too).
-    if (Number.isNaN(new Date(departureTime).getTime()) || new Date(departureTime) <= new Date()) {
+    if (!isFutureDeparture(departureTime)) {
       setError(t("offer.future"));
       return;
     }
@@ -205,11 +171,11 @@ function OfferRideInner() {
         method: "POST",
         body: JSON.stringify({
           startLabel,
-          startLat: s.lat,
-          startLng: s.lng,
+          startLat: locations.start.lat,
+          startLng: locations.start.lng,
           endLabel,
-          endLat: en.lat,
-          endLng: en.lng,
+          endLat: locations.end.lat,
+          endLng: locations.end.lng,
           departureTime: new Date(departureTime).toISOString(),
           carModel,
           carPlate,
@@ -238,11 +204,9 @@ function OfferRideInner() {
         routeCoordinates={routeCoords}
         onPick={(lat, lng) => {
           if (!start) {
-            setStart({ lat, lng });
-            setStartLabel(t("offer.pickedOnMap"));
+            startField.onSelect({ lat, lng, label: t("offer.pickedOnMap") });
           } else if (!end) {
-            setEnd({ lat, lng });
-            setEndLabel(t("offer.pickedOnMap"));
+            endField.onSelect({ lat, lng, label: t("offer.pickedOnMap") });
           }
         }}
         planner
@@ -265,28 +229,12 @@ function OfferRideInner() {
               <LocationField
                 id="startLocation"
                 label={t("find.from")}
-                value={startLabel}
-                onChange={(v) => {
-                  setStartLabel(v);
-                  setStart(null);
-                }}
-                onSelect={(h: GeocodeHit) => {
-                  setStartLabel(h.label);
-                  setStart({ lat: h.lat, lng: h.lng });
-                }}
+                {...startField}
               />
               <LocationField
                 id="endLocation"
                 label={t("find.to")}
-                value={endLabel}
-                onChange={(v) => {
-                  setEndLabel(v);
-                  setEnd(null);
-                }}
-                onSelect={(h: GeocodeHit) => {
-                  setEndLabel(h.label);
-                  setEnd({ lat: h.lat, lng: h.lng });
-                }}
+                {...endField}
               />
               <div>
                 <label htmlFor="departureTime" className="label">
@@ -395,22 +343,11 @@ function OfferRideInner() {
               {acceptMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{acceptMsg}</p> : null}
               <div className="mt-4 grid grid-cols-1 gap-4">
                 {matchingRequests.map((req) => (
-                  <article key={req.id} className="card">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="min-w-0 font-medium">
-                        {req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}
-                      </p>
-                      <span className="badge shrink-0">
-                        {req.matchScore != null ? `${req.matchScore}%` : (req.matchPercentage ?? "")}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                      {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"} ·{" "}
-                      {t("req.riders", { n: (req.passengers ?? []).length || 1 })}
-                    </p>
-                    <p className="mt-2 text-sm">
-                      {t("req.estimated")}: <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>
-                    </p>
+                  <RequestCard
+                    key={req.id}
+                    request={req}
+                    badge={req.matchScore != null ? `${req.matchScore}%` : (req.matchPercentage ?? "")}
+                  >
                     <div className="mt-4">
                       <button
                         type="button"
@@ -421,7 +358,7 @@ function OfferRideInner() {
                         {acceptingId === req.id ? t("offer.accepting") : t("offer.accept")}
                       </button>
                     </div>
-                  </article>
+                  </RequestCard>
                 ))}
               </div>
             </div>

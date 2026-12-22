@@ -8,7 +8,7 @@
  *
  * C3: this custom route is NOT covered by Better Auth's built-in rate
  * limiter (that only guards /api/auth/*), so it has its own per-IP
- * limit: 10 attempts/min (see src/lib/rate-limit). A 429 here means
+ * limit: 10 attempts/min (see src/server/rate-limit). A 429 here means
  * "slow down", not "wrong password".
  */
 import { eq } from "drizzle-orm";
@@ -16,10 +16,10 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db";
 import { user } from "@/db/schema";
-import { auth } from "@/lib/auth";
-import { jsonError } from "@/lib/api-helpers";
-import { normalizePhone } from "@/lib/phone";
-import { rateLimitResponse } from "@/lib/rate-limit";
+import { auth } from "@/features/auth/server/auth";
+import { jsonError } from "@/server/api-helpers";
+import { normalizePhone } from "@/features/auth/phone";
+import { rateLimitResponse } from "@/server/rate-limit";
 
 const phoneLoginSchema = z.object({
   phone: z.string().min(1),

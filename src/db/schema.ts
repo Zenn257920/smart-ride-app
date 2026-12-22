@@ -29,10 +29,10 @@ export const user = pgTable("user", {
   phone: text("phone").unique(),
   user_type: text("user_type").notNull().default("passenger"),
   // D2: admin flag. Server routes must check this row (see requireAdmin
-  // in src/lib/api-helpers) — never trust a client-sent value.
+  // in src/server/api-helpers) — never trust a client-sent value.
   // NOTE: the property name MUST be `is_admin` (snake_case, like the
   // sibling `user_type` key), not camelCase `isAdmin`: Better Auth's
-  // additionalFields key is `is_admin` (see src/lib/auth.ts) and its
+  // additionalFields key is `is_admin` (see src/features/auth/server/auth.ts) and its
   // drizzle-adapter schema check looks the field up by that name in
   // this table object. With `isAdmin` here the check failed with
   // "Missing columns: user.is_admin" and EVERY authed route 500'd in
@@ -238,7 +238,7 @@ export const walletTransactions = pgTable("wallet_transactions", {
   // the user got from their KBZPay/WavePay app (required on submit)
   // and an optional screenshot of the transfer receipt (base64 data
   // URL, capped at ~1MB — see MAX_PROOF_IMAGE_BASE64_CHARS in
-  // src/lib/payment-settings.ts). Admins see both when confirming.
+  // src/features/wallet/payment-settings.ts). Admins see both when confirming.
   transactionId: text("transaction_id"),
   proofImageBase64: text("proof_image_base64"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -272,7 +272,7 @@ export const notifications = pgTable("notifications", {
 // registered. A user with two phones has two rows; re-registering the
 // same token moves it to the latest user (upsert on token).
 // Tokens go stale when a browser unregisters or the app is removed —
-// sendPushToUser (src/lib/push.ts) deletes tokens FCM rejects.
+// sendPushToUser (src/features/notifications/server/push.ts) deletes tokens FCM rejects.
 // The table is created by `drizzle-kit push` — it is NOT in the live
 // DB yet; apply it when this code is deployed (see
 // FIREBASE_PUSH_SETUP.md). Until the table exists, POST /api/push/token

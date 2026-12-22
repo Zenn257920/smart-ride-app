@@ -10,11 +10,11 @@
  * invalidateSize(). jsdom has no native ResizeObserver, so a mock
  * stands in (fired explicitly on growth, as a real observer would).
  * The wiring replicated here is exactly what
- * src/components/RideMap.tsx does: observe the container div from
+ * src/features/maps/RideMap.tsx does: observe the container div from
  * effect setup, call map.invalidateSize() on every callback (guarded
  * on cancelled + map), disconnect on unmount.
  */
-import { beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 const ESRI =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
@@ -23,25 +23,28 @@ const ZOOM = 13;
 
 /** Mock ResizeObserver: records instances; tests fire callbacks
  *  explicitly when the container grows, as a real observer would. */
-class MockResizeObserver {
+class MockResizeObserver implements ResizeObserver {
   static instances: MockResizeObserver[] = [];
   callback: ResizeObserverCallback;
   disconnected = false;
-  observeCalls = 0;
+  observed = new Set<Element>();
   constructor(cb: ResizeObserverCallback) {
     this.callback = cb;
     MockResizeObserver.instances.push(this);
   }
-  observe() {
-    this.observeCalls += 1;
+  observe(target: Element) {
+    this.observed.add(target);
   }
-  unobserve() {}
+  unobserve(target: Element) {
+    this.observed.delete(target);
+  }
   disconnect() {
+    this.observed.clear();
     this.disconnected = true;
   }
   fire() {
-    if (this.disconnected) return;
-    this.callback([], this as unknown as ResizeObserver);
+    if (this.disconnected || !this.observed.size) return;
+    this.callback([], this);
   }
   static fireAll() {
     for (const inst of MockResizeObserver.instances) inst.fire();
@@ -50,11 +53,6 @@ class MockResizeObserver {
     MockResizeObserver.instances = [];
   }
 }
-
-beforeAll(() => {
-  (globalThis as any).ResizeObserver = MockResizeObserver;
-  (window as any).ResizeObserver = MockResizeObserver;
-});
 
 function newMapDiv(width: number, height: number) {
   const el = document.createElement("div");
@@ -109,10 +107,10 @@ describe("ResizeObserver tile recovery", () => {
     MockResizeObserver.reset();
     const { el, setSize } = newMapDiv(0, 360);
 
-    // Wiring replicated from src/components/RideMap.tsx.
+    // Wiring replicated from src/features/maps/RideMap.tsx.
     let cancelled = false;
-    let map: any = null;
-    const resizeObserver = new (globalThis as any).ResizeObserver(() => {
+    let map: import("leaflet").Map | null = null;
+    const resizeObserver = new MockResizeObserver(() => {
       if (!cancelled && map) map.invalidateSize();
     });
     resizeObserver.observe(el);
@@ -151,11 +149,10 @@ describe("ResizeObserver tile recovery", () => {
     const L = (await import("leaflet")).default;
     MockResizeObserver.reset();
     const { el, setSize } = newMapDiv(0, 360);
-    let cancelled = false;
-    let map: any = null;
+    let map: import("leaflet").Map | null = null;
     let invalidateCalls = 0;
-    const ro = new (globalThis as any).ResizeObserver(() => {
-      if (!cancelled && map) {
+    const ro = new MockResizeObserver(() => {
+      if (map) {
         invalidateCalls += 1;
         map.invalidateSize();
       }

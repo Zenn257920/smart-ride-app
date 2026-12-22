@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { notifications } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
 
 export async function POST() {
   const sessionUser = await getSessionUser();

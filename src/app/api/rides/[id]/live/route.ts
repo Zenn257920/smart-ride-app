@@ -12,8 +12,8 @@ import { NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, rides, user } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { isFreshDriverLocation, isLiveTripStatus } from "@/lib/trip";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { isFreshDriverLocation, isLiveTripStatus } from "@/features/rides/trip";
 
 export async function GET(
   _request: Request,

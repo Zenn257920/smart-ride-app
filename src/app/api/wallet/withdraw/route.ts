@@ -5,7 +5,7 @@
  * A3 race guards (Neon HTTP driver has no transactions):
  * - Idempotency: an `Idempotency-Key` header (or `idempotencyKey` body
  *   field) makes a retried request replay the stored 201 instead of
- *   withdrawing twice (see src/lib/idempotency).
+ *   withdrawing twice (see src/server/idempotency).
  * - Post-write overdraw guard: the pre-check can pass twice for two
  *   simultaneous withdrawals, so after inserting the row the balance
  *   is re-read; if the completed-ledger balance went negative, the row
@@ -20,16 +20,16 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { walletTransactions } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
 import {
   extractIdempotencyKey,
   isValidIdempotencyKey,
   runIdempotent,
   type StoredResponse,
-} from "@/lib/idempotency";
-import { dbIdempotencyStore } from "@/lib/idempotency-db";
-import { withdrawWouldOverdraw } from "@/lib/race-guards";
-import { addTransaction, getBalance } from "@/lib/wallet";
+} from "@/server/idempotency";
+import { dbIdempotencyStore } from "@/server/idempotency-db";
+import { withdrawWouldOverdraw } from "@/server/race-guards";
+import { addTransaction, getBalance } from "@/features/wallet/server/wallet";
 
 const withdrawSchema = z.object({
   amount: z.number().int().min(1000),

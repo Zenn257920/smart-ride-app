@@ -39,7 +39,6 @@ class Client {
   }
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 0. Landing page serves
@@ -99,7 +98,6 @@ async function main() {
   // 4. Pax2 books the same ride -> fair-split refund to pax1
   const book2 = await pax2.req(`/api/rides/${rideId}/book`, { method: "POST", body: JSON.stringify({ paymentMethod: "ewallet" }) });
   check("pax2 book 200/201", book2.status === 200 || book2.status === 201, `status=${book2.status} ${JSON.stringify(book2.body).slice(0, 160)}`);
-  const booking2Id = book2.body?.booking?.id ?? book2.body?.id;
   const pax1Bal2 = await pax1.balance();
   console.log(`after book2: pax1=${pax1Bal2} (was ${pax1Bal1}) — refund if higher`);
   check("pax1 got fair-split refund (or same)", pax1Bal2 >= pax1Bal1, `refund=${pax1Bal2 - pax1Bal1}`);

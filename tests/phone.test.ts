@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { normalizePhone } from "../src/lib/phone";
+import { normalizePhone } from "../src/features/auth/phone";
 
 describe("B5: phone normalisation", () => {
   test("already-local number passes through unchanged", () => {

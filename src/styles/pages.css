@@ -1,0 +1,47 @@
+.sr-tabs { display:flex; gap:8px; border-bottom:1px solid var(--line); margin:20px 0 10px; overflow-x:auto }
+.sr-tabs button { flex:1; padding:12px 4px; border-bottom:2px solid transparent; color:var(--muted); font-weight:600; white-space:nowrap }
+.sr-tabs button[aria-pressed=true] { color:var(--green); border-color:currentColor }
+.sr-trip-list>.card { padding:18px 0; border:0; box-shadow:none; border-radius:0; background:none; overflow-wrap:anywhere }
+.sr-trip-list>.card+.card { border-top:1px solid var(--line) }
+.sr-trip-list .card>p:first-child { font-weight:600 }
+.sr-balance { margin:20px 0; background:#124e3d; border-radius:18px; color:white; padding:20px 22px }
+.sr-balance .text-4xl,.sr-metrics strong { font-size:30px; line-height:1.35; letter-spacing:-1px; font-weight:700; margin-top:10px; overflow-wrap:anywhere }
+.sr-wallet .sr-balance .flex button { background:white; color:#096649; flex:1; border:0; padding:12px 10px; white-space:nowrap }
+.sr-wallet .sr-balance .flex button:hover { background:#edf6ef }
+.sr-forms .sr-banner h1 { font-size:clamp(23px,2vw,29px); max-width:55% }
+.sr-forms .input { padding:11px 14px }
+.sr-forms .card,.sr-results .card { padding:16px; border-radius:15px; box-shadow:none; overflow-wrap:anywhere }
+.sr-forms .card .text-2xl { font-size:19px }
+.sr-forms .btn-outline,.sr-forms .btn-primary { padding:12px 14px }
+.sr-intro { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:20px; border-radius:22px; padding:28px; background:#124e3d; color:white }
+.sr-intro .section-sub { color:#d4eada }
+.sr-intro .card { color:var(--ink) }
+.sr-metrics { display:grid; gap:16px; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:24px }
+.sr-metrics>* { margin:0; padding:22px; text-align:left }
+.sr-metrics button { border-radius:18px; background:var(--paper); border:1px solid var(--line) }
+.sr-metrics button:hover { color:var(--green); border-color:var(--green) }
+.sr-metrics strong { display:block }
+.sr-operations .sr-tabs button { flex:none; padding-inline:16px }
+.sr-operations table { background:var(--paper); border-radius:15px; overflow:hidden }
+.sr-operations :is(th,td) { padding:14px 16px }
+.sr-operations th { background:var(--soft); color:var(--muted) }
+.sr-operations tr:hover td { background:var(--soft) }
+.sr-operations section h2 { font-size:21px }
+.sr-auth { padding-top:clamp(28px,6vh,72px); padding-bottom:36px }
+.sr-auth>.card { padding:26px; border-radius:24px; box-shadow:0 12px 36px #193b2e0c; overflow:hidden }
+.sr-auth>.card:before {
+  display:block;
+  content:"";
+  aspect-ratio:440/134;
+  margin:-26px -26px 24px;
+  background:url(/brand.svg) 10% center / 15% auto no-repeat, url(/yangon.svg) center bottom/cover;
+}
+.sr-auth .page-title { font-size:28px; letter-spacing:-1px }
+.sr-auth .btn-primary { font-size:16px }
+.sr-auth .input { width:100% }
+:lang(my) .sr-banner h1 { font-size:22px; line-height:1.65; letter-spacing:normal; max-width:55% }
+:lang(my) .sr-forms .sr-banner h1 { font-size:17px }
+:lang(my) .sr-fields span { font-size:14px }
+:lang(my) .sr-options button { font-size:12px }
+:lang(my) .sr-history h2 { font-size:15px }
+:lang(my) .sr-nav { font-size:13px }

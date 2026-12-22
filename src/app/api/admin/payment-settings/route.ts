@@ -18,11 +18,11 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { paymentSettings } from "@/db/schema";
-import { getSessionUser, jsonError, requireAdmin } from "@/lib/api-helpers";
+import { getSessionUser, jsonError, requireAdmin } from "@/server/api-helpers";
 import {
   validatePaymentSetting,
   validatePaymentSettingPatch,
-} from "@/lib/payment-settings";
+} from "@/features/wallet/payment-settings";
 
 /** 401 when signed out, 403 when not an admin, null when allowed. */
 async function adminError(): Promise<NextResponse | null> {

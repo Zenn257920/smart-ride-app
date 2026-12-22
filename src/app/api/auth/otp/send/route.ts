@@ -12,22 +12,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { user, verification } from "@/db/schema";
-import { auth } from "@/lib/auth";
-import { jsonError } from "@/lib/api-helpers";
+import { auth } from "@/features/auth/server/auth";
+import { jsonError } from "@/server/api-helpers";
 import {
   MailNotConfiguredError,
   isMailConfigured,
   sendSignupOtpEmail,
-} from "@/lib/mail";
-import {
-  normalizeEmail,
-  otpIdentifier,
-} from "@/lib/otp";
-import {
-  RATE_LIMITS,
-  checkRateLimit,
-  getClientIp,
-} from "@/lib/rate-limit";
+} from "@/features/auth/server/mail";
+import { normalizeEmail, otpIdentifier } from "@/features/auth/server/otp";
+import { RATE_LIMITS, checkRateLimit, getClientIp } from "@/server/rate-limit";
 
 const sendSchema = z.object({
   email: z.email({ message: "အီးမေးလ် မှားနေပါသည်။" }),
@@ -102,7 +95,7 @@ export async function POST(request: Request) {
   // the newest code works (the plugin's create API does not do this
   // itself). The OTP itself is generated + stored by the emailOTP
   // plugin in the `verification` table (value `${otp}:0`, 10-min
-  // expiry) — see src/lib/otp.ts.
+  // expiry) — see src/features/auth/server/otp.ts.
   const identifier = otpIdentifier(email);
   await db.delete(verification).where(eq(verification.identifier, identifier));
   let otp: string;

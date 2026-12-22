@@ -3,13 +3,12 @@ import {
   acceptDriverDeltas,
   acceptFeeDeltas,
   cancelBookingDeltas,
-  cancelBookingDeltasForPolicy,
-  canCompleteRide,
   fairSplitRefundDeltas,
-  settleRideCompletion,
   splitRefund,
   type LedgerDelta,
-} from "../src/lib/money";
+} from "../src/features/wallet/ledger";
+import { cancelBookingDeltasForPolicy } from "../src/features/wallet/cancellation";
+import { canCompleteRide, settleRideCompletion } from "../src/features/rides/settlement";
 
 /** Sum of ledger moves for one user — balance = SUM(amount). */
 function balanceOf(moves: LedgerDelta[], userId: string): number {

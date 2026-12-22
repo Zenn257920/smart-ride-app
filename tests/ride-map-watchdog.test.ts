@@ -20,7 +20,7 @@ function src(rel: string): string {
 }
 
 describe("RideMap stall watchdog wiring", () => {
-  const rideMap = src("components/RideMap.tsx");
+  const rideMap = src("features/maps/RideMap.tsx");
 
   test("tracks outstanding tiles from Leaflet's load lifecycle events", () => {
     expect(rideMap).toContain('tileLayer.on("tileloadstart"');

@@ -11,9 +11,9 @@
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { geocodeCache, rateLimitResponse } from "@/lib/rate-limit";
-import { localMatches } from "@/lib/yangon-places";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { geocodeCache, rateLimitResponse } from "@/server/rate-limit";
+import { localMatches } from "@/features/maps/yangon-places";
 
 const querySchema = z.object({
   q: z.string().min(1),

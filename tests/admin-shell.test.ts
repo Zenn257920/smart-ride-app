@@ -8,7 +8,7 @@ function src(rel: string): string {
 
 describe("admin shell (separate admin dashboard chrome)", () => {
   test("admin pages get their own shell with no user navigation", () => {
-    const shell = src("components/AdminShell.tsx");
+    const shell = src("features/admin/AdminShell.tsx");
     // Own chrome: logo (links to the admin panel, NOT the main site —
     // the logo must keep the admin inside the panel), Admin title,
     // theme toggle, bell, logout.
@@ -29,7 +29,7 @@ describe("admin shell (separate admin dashboard chrome)", () => {
   });
 
   test("admin shell logo links to /admin, not the main site", () => {
-    const shell = src("components/AdminShell.tsx");
+    const shell = src("features/admin/AdminShell.tsx");
     // The logo is the first link in the shell; it must keep the admin
     // inside the panel. The "Admin" text link also points at /admin
     // (kept as-is) — so the shell has two /admin links and no "/" link.
@@ -40,15 +40,15 @@ describe("admin shell (separate admin dashboard chrome)", () => {
   });
 
   test("user Nav, Footer and BottomNav all hide on /admin*", () => {
-    const nav = src("components/Nav.tsx");
+    const nav = src("shared/layout/Nav.tsx");
     expect(nav).toContain('startsWith("/admin")');
     expect(nav).toMatch(/if \(pathname\?\.startsWith\("\/admin"\)\) return null/);
 
-    const footer = src("components/Footer.tsx");
+    const footer = src("shared/layout/Footer.tsx");
     expect(footer).toContain('startsWith("/admin")');
     expect(footer).toMatch(/if \(pathname\?\.startsWith\("\/admin"\)\) return null/);
 
-    const bottom = src("components/BottomNav.tsx");
+    const bottom = src("shared/layout/BottomNav.tsx");
     expect(bottom).toContain('startsWith("/admin")');
     expect(bottom).toContain('if (pathname.startsWith("/admin")) return null');
   });
@@ -63,7 +63,7 @@ describe("admin shell (separate admin dashboard chrome)", () => {
   });
 
   test("footer Admin link is logged-out-only and points at /admin/login", () => {
-    const footer = src("components/Footer.tsx");
+    const footer = src("shared/layout/Footer.tsx");
     expect(footer).toContain('href="/admin/login"');
     // Gated on the session having settled with no user — logged-in
     // passengers/drivers never see it.
@@ -71,18 +71,18 @@ describe("admin shell (separate admin dashboard chrome)", () => {
     // It lives in the footer only — the admin shell has no Admin link
     // (its logout navigates to /admin/login via router.push, which is
     // not a link).
-    const shell = src("components/AdminShell.tsx");
+    const shell = src("features/admin/AdminShell.tsx");
     expect(shell).not.toContain('href="/admin/login"');
   });
 
   test("user pages keep their nav and footer links", () => {
     // The user chrome is untouched apart from the /admin* gate:
     // logged-out visitors still get the full public nav and footer.
-    const nav = src("components/Nav.tsx");
+    const nav = src("shared/layout/Nav.tsx");
     expect(nav).toContain("PUBLIC_LINKS");
     expect(nav).toContain("PASSENGER_LINKS");
     expect(nav).toContain("DRIVER_LINKS");
-    const footer = src("components/Footer.tsx");
+    const footer = src("shared/layout/Footer.tsx");
     expect(footer).toContain('href="/find-ride"');
     expect(footer).toContain('href="/offer-ride"');
     expect(footer).toContain('href="/ride-requests"');

@@ -8,7 +8,7 @@
  * cannot detect — so CARTO is in the list ONLY when
  * NEXT_PUBLIC_CARTO_KEY is set; without a key the list is Esri ->
  * OSM. These tests cover the provider list, the probe selection, and
- * the fallback decision — all pure functions in src/lib/map-tiles.ts
+ * the fallback decision — all pure functions in src/features/maps/map-tiles.ts
  * (the Leaflet wiring in RideMap is a few lines on top of them).
  */
 import { describe, expect, test } from "vitest";
@@ -26,7 +26,7 @@ import {
   tileXY,
   type ProbeImage,
   type TileProvider,
-} from "../src/lib/map-tiles";
+} from "../src/features/maps/map-tiles";
 
 describe("tileProviders — list is well-formed", () => {
   test("without a key the list is Esri first, OSM last — no CARTO", () => {

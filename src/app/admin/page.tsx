@@ -2,33 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, fmtMMK } from "@/lib/api";
-import { proofImageSrc } from "@/lib/payment-settings";
-import { Check } from "lucide-react";
-
-interface Topup {
-  id: string;
-  userId: string;
-  amount: number;
-  description: string;
-  status: string;
-  createdAt?: string;
-  userName?: string | null;
-  userEmail?: string | null;
-  userPhone?: string | null;
-  // Feature A: the admin checks these against the real transfer
-  // before confirming.
-  transactionId?: string | null;
-  proofImageBase64?: string | null;
-}
-
-interface PaymentSetting {
-  id: string;
-  provider: string;
-  accountNumber: string;
-  accountName: string;
-  enabled: boolean;
-}
+import { apiFetch } from "@/shared/http";
+import { fmtMMK } from "@/shared/format";
+import { PAYMENT_PROVIDERS, type PaymentSetting } from "@/features/wallet/payment-settings";
+import type { Topup, DriverRow, LedgerRow, FeeSummary } from "@/features/admin/types";
+import { Reviews } from "@/features/admin/Reviews";
+import { FeeReport, Ledger } from "@/features/admin/FinancialReports";
 
 interface SettingDraft {
   accountNumber: string;
@@ -36,62 +15,11 @@ interface SettingDraft {
   enabled: boolean;
 }
 
-const PROVIDERS = ["KBZPay", "WavePay"] as const;
-
 function emptyDraft(): SettingDraft {
   return { accountNumber: "", accountName: "", enabled: true };
 }
 
-interface DriverRow {
-  id: string;
-  userId: string;
-  carModel?: string | null;
-  carPlate?: string | null;
-  verified: boolean;
-  userName?: string | null;
-  userEmail?: string | null;
-  userPhone?: string | null;
-}
-
-interface LedgerRow {
-  id: string;
-  userId: string;
-  type: string;
-  amount: number;
-  description: string;
-  status: string;
-  createdAt?: string;
-  userName?: string | null;
-  userEmail?: string | null;
-}
-
-interface FeeSummary {
-  balance: number;
-  collected: number;
-  refunded: number;
-  count: number;
-  transactions: Array<{
-    id: string;
-    amount: number;
-    description: string;
-    referenceId: string | null;
-    status: string;
-    createdAt: string;
-  }>;
-}
-
-/**
- * /admin — the admin portal (2026-11-23).
- *
- * Gating: this page does NOT use AuthGuard (which sends everyone to
- * public /login). Instead it checks /api/admin/me itself on load and
- * redirects ANY non-admin — signed out (401) or signed in as a normal
- * user (isAdmin false) — to /admin/login, where admins sign in. While
- * the check is pending only a loading line renders, so admin content
- * never flashes to a non-admin. The API routes are the real enforcement
- * (every /api/admin/* route calls requireAdmin and returns 403); this
- * redirect is the UI half of the same rule.
- */
+// Admin sessions have a separate sign-in page. Each API route also checks access.
 export default function AdminPage() {
   const router = useRouter();
   const [section, setSection] = useState("Overview");
@@ -131,22 +59,22 @@ export default function AdminPage() {
         router.replace("/admin/login");
         return;
       }
-      const [t, d, l, s, f] = await Promise.all([
+      const [payments, driverList, transactions, accounts, feeSummary] = await Promise.all([
         apiFetch<{ topups?: Topup[] }>("/api/admin/topups"),
         apiFetch<{ drivers?: DriverRow[] }>("/api/admin/drivers"),
         apiFetch<{ transactions?: LedgerRow[] }>("/api/admin/ledger"),
         apiFetch<{ settings?: PaymentSetting[] }>("/api/admin/payment-settings"),
         apiFetch<FeeSummary>("/api/admin/fees"),
       ]);
-      setTopups(t.topups ?? []);
-      setDrivers(d.drivers ?? []);
-      setLedger(l.transactions ?? []);
-      setFees(f);
-      const loaded = s.settings ?? [];
+      setTopups(payments.topups ?? []);
+      setDrivers(driverList.drivers ?? []);
+      setLedger(transactions.transactions ?? []);
+      setFees(feeSummary);
+      const loaded = accounts.settings ?? [];
       setSettings(loaded);
       setDrafts((prev) => {
         const next: Record<string, SettingDraft> = {};
-        for (const p of PROVIDERS) {
+        for (const p of PAYMENT_PROVIDERS) {
           const row = loaded.find((r) => r.provider === p);
           next[p] = prev[p] ?? (row
             ? { accountNumber: row.accountNumber, accountName: row.accountName, enabled: row.enabled }
@@ -233,7 +161,7 @@ export default function AdminPage() {
         <h2 className="text-lg font-medium">Payment settings</h2>
         <p className="section-sub">Receiving accounts users send their top-up money to. Until an account is saved here, that provider shows as unavailable in the wallet top-up flow. Disable a provider to take it offline without deleting its details.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          {PROVIDERS.map((p) => {
+          {PAYMENT_PROVIDERS.map((p) => {
             const draft = drafts[p] ?? emptyDraft();
             const saved = settings.find((r) => r.provider === p);
             return (
@@ -284,186 +212,11 @@ export default function AdminPage() {
         </div>
       </section>
 
-      <section className="mt-6" hidden={section !== "Overview"}>
-        <h2 className="text-lg font-medium">App fees</h2>
-        <p className="section-sub">The 5% app fee on e-wallet rides, collected into the admin wallet when the driver is paid and given back when a ride is cancelled or repriced. Cash rides pay no fee.</p>
-        {fees ? (
-          <>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <div className="card">
-                <p className="text-sm text-forest/60 dark:text-mint/60">Transactions</p>
-                <p className="mt-1 text-xl font-semibold">{fees.count}</p>
-              </div>
-              <div className="card">
-                <p className="text-sm text-forest/60 dark:text-mint/60">Collected</p>
-                <p className="mt-1 text-xl font-semibold">{fmtMMK(fees.collected)}</p>
-              </div>
-              <div className="card">
-                <p className="text-sm text-forest/60 dark:text-mint/60">Refunded back</p>
-                <p className="mt-1 text-xl font-semibold">{fmtMMK(fees.refunded)}</p>
-              </div>
-            </div>
-            {fees.transactions.length === 0 ? (
-              <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">No app-fee transactions yet.</p>
-            ) : (
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
-                  <thead>
-                    <tr className="border-b border-forest/10 text-left dark:border-mint/10">
-                      <th className="py-2 pr-2 font-medium">Amount</th>
-                      <th className="py-2 pr-2 font-medium">Description</th>
-                      <th className="py-2 font-medium">When</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {fees.transactions.map((row) => (
-                      <tr key={row.id} className="border-b border-forest/5 dark:border-mint/5">
-                        <td className={`py-2 pr-2 font-medium ${row.amount >= 0 ? "text-forest dark:text-mint" : "text-red-700 dark:text-red-300"}`}>
-                          {row.amount >= 0 ? "+" : "−"}{fmtMMK(Math.abs(row.amount))}
-                        </td>
-                        <td className="py-2 pr-2">{row.description}</td>
-                        <td className="py-2">{row.createdAt ? new Date(row.createdAt).toLocaleString() : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">Loading app fees…</p>
-        )}
-      </section>
-
-      <section className="mt-6" hidden={section !== "Reviews"}>
-        <h2 className="text-lg font-medium">Pending top-ups ({topups.length})</h2>
-        <p className="section-sub">Confirming a top-up credits the passenger&apos;s wallet exactly once. A confirmed top-up cannot be confirmed again.</p>
-        {topups.length === 0 ? (
-          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">No pending top-ups.</p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {topups.map((t) => (
-              <div key={t.id} className="card">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{fmtMMK(t.amount)}</p>
-                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                      {t.userName ?? "Unknown user"} · {t.userEmail ?? t.userId}
-                      {t.userPhone ? ` · ${t.userPhone}` : ""}
-                    </p>
-                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">{t.description}</p>
-                    {t.transactionId ? (
-                      <p className="mt-1 text-sm">Transaction ID: <span className="font-mono font-medium">{t.transactionId}</span></p>
-                    ) : null}
-                    {t.proofImageBase64 && proofImageSrc(t.proofImageBase64) ? (
-                      <a href={proofImageSrc(t.proofImageBase64) ?? undefined} target="_blank" rel="noreferrer" className="mt-2 block">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={proofImageSrc(t.proofImageBase64) ?? undefined} alt="Receipt screenshot" className="max-h-40 w-full max-w-xs rounded-[12px] border border-forest/15 object-contain dark:border-mint/15" />
-                        <span className="text-xs text-forest/60 underline dark:text-mint/60">Open full screenshot</span>
-                      </a>
-                    ) : null}
-                    {t.createdAt ? <p className="mt-1 text-xs text-forest/50 dark:text-mint/50">{new Date(t.createdAt).toLocaleString()}</p> : null}
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      disabled={busy === `confirm-${t.id}`}
-                      onClick={() => act(`confirm-${t.id}`, () => apiFetch(`/api/admin/topups/${t.id}/confirm`, { method: "POST", body: JSON.stringify({}) }), `Top-up of ${fmtMMK(t.amount)} confirmed.`)}
-                    >
-                      {busy === `confirm-${t.id}` ? "Confirming…" : "Confirm"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-danger"
-                      disabled={busy === `reject-${t.id}`}
-                      onClick={() => act(`reject-${t.id}`, () => apiFetch(`/api/admin/topups/${t.id}/reject`, { method: "POST", body: JSON.stringify({}) }), "Top-up rejected.")}
-                    >
-                      {busy === `reject-${t.id}` ? "Rejecting…" : "Reject"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="mt-6" hidden={section !== "Reviews"}>
-        <h2 className="text-lg font-medium">Drivers ({drivers.length})</h2>
-        <p className="section-sub">Verify a driver after checking their licence/NRC. Unverified drivers see &ldquo;Not verified yet&rdquo;.</p>
-        {drivers.length === 0 ? (
-          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">No drivers registered yet.</p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {drivers.map((d) => (
-              <div key={d.id} className="card">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{d.userName ?? "Unknown"} · {d.verified ? (<span className="inline-flex items-center gap-1"><Check aria-hidden className="h-4 w-4" />Verified</span>) : "Not verified"}</p>
-                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                      {d.userEmail ?? d.userId}
-                      {d.userPhone ? ` · ${d.userPhone}` : ""}
-                    </p>
-                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                      {d.carModel ?? "—"} {d.carPlate ? `· ${d.carPlate}` : ""}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className={d.verified ? "btn-outline" : "btn-primary"}
-                    disabled={busy === `verify-${d.id}`}
-                    onClick={() =>
-                      act(
-                        `verify-${d.id}`,
-                        () => apiFetch(`/api/admin/drivers/${d.id}/verify`, { method: "POST", body: JSON.stringify({ verified: !d.verified }) }),
-                        d.verified ? "Driver unverified." : "Driver verified.",
-                      )
-                    }
-                  >
-                    {busy === `verify-${d.id}` ? "Saving…" : d.verified ? "Unverify" : "Verify"}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="mt-6" hidden={section !== "Ledger"}>
-        <h2 className="text-lg font-medium">Ledger (latest {ledger.length})</h2>
-        <p className="section-sub">Recent wallet transactions. Balance = sum of completed rows; pending top-ups do not count yet.</p>
-        {ledger.length === 0 ? (
-          <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">No transactions yet.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead>
-                <tr className="border-b border-forest/10 text-left dark:border-mint/10">
-                  <th className="py-2 pr-2 font-medium">User</th>
-                  <th className="py-2 pr-2 font-medium">Type</th>
-                  <th className="py-2 pr-2 text-right font-medium">Amount</th>
-                  <th className="py-2 pr-2 font-medium">Status</th>
-                  <th className="py-2 font-medium">When</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ledger.map((row) => (
-                  <tr key={row.id} className="border-b border-forest/5 dark:border-mint/5">
-                    <td className="py-2 pr-2">{row.userName ?? row.userEmail ?? row.userId.slice(0, 8)}</td>
-                    <td className="py-2 pr-2">{row.type}</td>
-                    <td className={`py-2 pr-2 text-right font-medium ${row.amount >= 0 ? "text-forest dark:text-mint" : "text-red-700 dark:text-red-300"}`}>
-                      {row.amount >= 0 ? "+" : "−"}{fmtMMK(Math.abs(row.amount))}
-                    </td>
-                    <td className="py-2 pr-2">{row.status}</td>
-                    <td className="py-2">{row.createdAt ? new Date(row.createdAt).toLocaleString() : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {section === "Overview" && <FeeReport fees={fees} />}
+      {section === "Reviews" && (
+        <Reviews topups={topups} drivers={drivers} busy={busy} act={act} />
+      )}
+      {section === "Ledger" && <Ledger ledger={ledger} />}
     </div>
   );
 }

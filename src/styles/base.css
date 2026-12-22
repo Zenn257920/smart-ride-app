@@ -1,0 +1,39 @@
+:root {
+  --ink: #17241f;
+  --muted: #69736e;
+  --green: #096649;
+  --soft: #f3f6f3;
+  --line: #dce3de;
+  --paper: white;
+  --header: 76px;
+  --pad: 26px;
+  --gap: clamp(20px,3vw,52px);
+  --panel: clamp(372px,31vw,440px);
+  --shadow: 0 3px 14px #1f34251c, 0 1px 3px #15312314;
+}
+html[data-theme="dark"] {
+  --ink: #f1f8f3;
+  --muted: #a7b7b0;
+  --green: #8edcb6;
+  --soft: #202925;
+  --line: #33453e;
+  --paper: #141b18;
+  color-scheme: dark;
+}
+body {
+  background: #f5f7f5;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -.018em;
+}
+html:lang(my) body { line-height: 1.8; letter-spacing: normal }
+button,summary { cursor: pointer }
+button:disabled { cursor: not-allowed; opacity: .55 }
+button,a { transition: background .15s,color .15s }
+button:focus-visible,a:focus-visible,summary:focus-visible { outline: 3px solid #48ac82; outline-offset: 1px }
+button svg,a svg { flex-shrink: 0; stroke-width: 1.85 }
+:is(.page-wrap,.sr-panel,.sr-sheet) h2 { font-weight: 600; letter-spacing: -.03em }
+.btn-primary,.btn-outline,.btn-mint { font-weight: 600 }
+[role=dialog] { background: #112f2761; backdrop-filter: blur(3px) }
+[role=dialog]>.card { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain }

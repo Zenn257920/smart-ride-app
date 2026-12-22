@@ -1,73 +1,38 @@
 "use client";
 
-import { REQUEST_LIST_FALLBACK_MS, useAutoRefresh } from "@/lib/use-auto-refresh";
-import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
-import { TripBanner, YangonCover } from "@/components/TripLayout";
-import Link from "next/link";
-import AuthGuard from "@/components/AuthGuard";
-import RideCard from "@/components/RideCard";
-import { Banknote, Check, MapPin, Phone, Play, RefreshCw } from "lucide-react";
-import { useLanguage } from "@/lib/i18n";
 import {
-  apiFetch,
-  asArray,
-  fmtMMK,
-  fmtNum,
+  REQUEST_LIST_FALLBACK_MS,
+  useAutoRefresh,
+} from "@/features/notifications/use-auto-refresh";
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import { TripBanner, YangonCover } from "@/shared/layout/TripLayout";
+import Link from "next/link";
+import AuthGuard from "@/features/auth/AuthGuard";
+import { RefreshCw } from "lucide-react";
+import { useLanguage } from "@/shared/i18n/i18n";
+import { apiFetch, asArray } from "@/shared/http";
+import { fmtMMK } from "@/shared/format";
+import {
   rideEnd,
   rideEndLat,
   rideEndLng,
-  ridePassengers,
   rideRoute,
   rideStart,
   rideStartLat,
   rideStartLng,
-  rideTime,
-  rideTripStatus,
-  type RideLike,
-  type RideRequestLike,
-} from "@/lib/api";
+} from "@/features/rides/ride";
+import type { RideRequestLike } from "@/features/ride-requests/request";
+import type { DashboardData } from "@/features/driver/dashboard";
+import { useTripLocation } from "@/features/driver/use-trip-location";
+import { useTripActions } from "@/features/driver/use-trip-actions";
+import { DriverSummary } from "@/features/driver/DriverSummary";
+import { OfferedRides } from "@/features/driver/OfferedRides";
 
-const RideMap = dynamic(() => import("@/components/RideMap"), {
+const RideMap = dynamic(() => import("@/features/maps/RideMap"), {
   ssr: false,
   loading: () => <div className="flex h-64 items-center justify-center rounded-[20px] bg-mint-soft text-sm text-forest/60">…</div>,
 });
-
-interface DriverInfo {
-  licenseNumber?: string;
-  license_number?: string;
-  nrcNumber?: string;
-  nrc_number?: string;
-  carModel?: string;
-  car_model?: string;
-  carPlate?: string;
-  car_plate?: string;
-  carColor?: string;
-  car_color?: string;
-  carYear?: number;
-  car_year?: number;
-  verified?: boolean;
-  [key: string]: unknown;
-}
-
-interface DashboardData {
-  driver?: DriverInfo;
-  rides?: RideLike[];
-  offeredRides?: RideLike[];
-  stats?: Record<string, number>;
-  earnings?: { base?: number; bonus?: number; total?: number; rideCount?: number; passengerCount?: number };
-  balance?: number;
-  // Feature B — cash to collect (server-computed, see
-  // /api/driver/dashboard): cash bookings are paid in person, never
-  // through the wallet. byRide covers confirmed + completed cash
-  // bookings only; cancelled / no-show owe nothing.
-  cashToCollect?: {
-    total?: number;
-    byRide?: Array<{ rideId: string; count: number; amount: number }>;
-  };
-  pendingRequests?: RideRequestLike[];
-  [key: string]: unknown;
-}
 
 export default function DriverDashboardPage() {
   return (
@@ -82,20 +47,12 @@ function DriverDashboardInner() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [overview, setOverview] = useState(false);
   const [pending, setPending] = useState<RideRequestLike[]>([]);
-  const balance = data?.balance;
   const [error, setError] = useState("");
   const [notDriver, setNotDriver] = useState(false);
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState<RideRequestLike | null>(null);
   const [acceptMsg, setAcceptMsg] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  // D1: no-show booking ids picked per ride (booking id -> checked).
-  const [noShowByRide, setNoShowByRide] = useState<Record<string, string[]>>({});
-  const [completeMsg, setCompleteMsg] = useState("");
-  const [completingId, setCompletingId] = useState<string | null>(null);
-  // D4: trip state actions (start / arrive) + location posting.
-  const [tripMsg, setTripMsg] = useState("");
-  const [tripBusyId, setTripBusyId] = useState<string | null>(null);
 
   const load = useAutoRefresh(async () => {
     try {
@@ -104,8 +61,8 @@ function DriverDashboardInner() {
       setNotDriver(false);
       // The dashboard response already carries pendingRequests; only fetch
       // ?pending=1 when it is absent.
-      if (Array.isArray((d as { pendingRequests?: unknown }).pendingRequests)) {
-        setPending(asArray<RideRequestLike>((d as { pendingRequests?: unknown }).pendingRequests));
+      if (Array.isArray(d.pendingRequests)) {
+        setPending(d.pendingRequests);
       } else {
         try {
           const reqs = await apiFetch<unknown>("/api/ride-requests?pending=1");
@@ -152,121 +109,11 @@ function DriverDashboardInner() {
     }
   }
 
-  // D1: mark a ride completed (only after its departure time — the
-  // server enforces this too). Checked passengers are marked no-show:
-  // they are not refunded and the driver keeps their fareShare, which
-  // was already credited at booking/accept time. Completion itself
-  // moves no money.
-  async function completeRide(ride: RideLike) {
-    setCompleteMsg("");
-    setCompletingId(ride.id);
-    try {
-      const res = await apiFetch<{ noShow?: string[] }>(`/api/rides/${ride.id}/complete`, {
-        method: "POST",
-        body: JSON.stringify({ noShowBookingIds: noShowByRide[ride.id] ?? [] }),
-      });
-      const noShowCount = res.noShow?.length ?? 0;
-      setCompleteMsg(noShowCount > 0 ? t("driver.completeNoShow", { n: noShowCount }) : t("driver.completeAll"));
-      setNoShowByRide((prev) => {
-        const next = { ...prev };
-        delete next[ride.id];
-        return next;
-      });
-      await load();
-    } catch (e) {
-      setCompleteMsg(e instanceof Error ? e.message : t("driver.completeFail"));
-    } finally {
-      setCompletingId(null);
-    }
-  }
-
-  function toggleNoShow(rideId: string, bookingId: string) {
-    setNoShowByRide((prev) => {
-      const list = prev[rideId] ?? [];
-      return {
-        ...prev,
-        [rideId]: list.includes(bookingId) ? list.filter((id) => id !== bookingId) : [...list, bookingId],
-      };
-    });
-  }
-
-  // D4: move the trip through its states. The server guards the
-  // transition (scheduled -> started -> arrived) and notifies the
-  // passengers; the button is only a request — the error message
-  // (e.g. "can only start within 2 hours of departure") comes back
-  // from the server when the gate refuses.
-  async function tripAction(ride: RideLike, action: "start" | "arrive") {
-    setTripMsg("");
-    setTripBusyId(ride.id);
-    try {
-      await apiFetch(`/api/rides/${ride.id}/trip`, {
-        method: "POST",
-        body: JSON.stringify({ action }),
-      });
-      setTripMsg(action === "start" ? t("driver.tripStarted") : t("driver.arrivalRecorded"));
-      await load();
-    } catch (e) {
-      setTripMsg(e instanceof Error ? e.message : t("driver.tripFail"));
-    } finally {
-      setTripBusyId(null);
-    }
-  }
-
   const rides = data?.rides ?? data?.offeredRides ?? [];
-
-  // D4: while any offered trip is 'started', post this phone's
-  // geolocation to the server every ~10s so passengers can follow the
-  // trip live. Only runs while the dashboard is open; a failed post
-  // (e.g. location permission denied) is silent — the trip still works,
-  // passengers just see the last known position marked stale.
-  const startedRideIds = rides
-    .filter((r) => (r.status === "open" || r.status === "full") && rideTripStatus(r) === "started")
-    .map((r) => r.id);
-  useEffect(() => {
-    if (startedRideIds.length === 0) return;
-    if (!navigator.geolocation) return;
-    let cancelled = false;
-    let locating = false;
-    const post = () => {
-      if (locating || document.hidden || !navigator.onLine) return;
-      locating = true;
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          locating = false;
-          if (cancelled || document.hidden || !navigator.onLine) return;
-          for (const rideId of startedRideIds) {
-            void apiFetch(`/api/rides/${rideId}/location`, {
-              method: "POST",
-              body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-            }).catch(() => undefined);
-          }
-        },
-        () => {
-          locating = false;
-        },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 },
-      );
-    };
-    post();
-    const t = setInterval(post, 10_000);
-    return () => {
-      cancelled = true;
-      clearInterval(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startedRideIds.join(",")]);
-
-  const stats = data?.stats ?? {};
-  const earnings = data?.earnings ?? {};
   const driver = data?.driver ?? {};
   const activeRides = rides.filter((r) => r.status === "open" || r.status === "full").length;
-  const availableSeats = rides.reduce((s, r) => s + ((r.seatsAvailable ?? r.seats_available ?? 0) as number), 0);
-  const totalPassengers = rides.reduce((s, r) => s + ridePassengers(r).length, 0);
-  const totalEarnings =
-    (earnings.total as number | undefined) ??
-    (stats.totalEarnings as number | undefined) ??
-    (stats.total_earnings as number | undefined) ??
-    0;
+  const actions = useTripActions(load);
+  useTripLocation(rides);
 
   if (loading) {
     return (
@@ -388,239 +235,8 @@ function DriverDashboardInner() {
             </div>
           ) : (
             <>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <div className="card">
-                  <p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.activeRides")}</p>
-                  <p className="mt-1 text-2xl font-medium">{stats.activeRides ?? stats.active_rides ?? activeRides}</p>
-                </div>
-                <div className="card">
-                  <p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.seats")}</p>
-                  <p className="mt-1 text-2xl font-medium">{stats.availableSeats ?? stats.available_seats ?? availableSeats}</p>
-                </div>
-                <div className="card">
-                  <p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.earnings")}</p>
-                  <p className="mt-1 text-2xl font-medium">{fmtMMK(totalEarnings)}</p>
-                </div>
-                <div className="card">
-                  <p className="text-sm text-forest/60 dark:text-mint/60">{t("driver.passengers")}</p>
-                  <p className="mt-1 text-2xl font-medium">
-                    {fmtNum(stats.totalPassengers ?? stats.total_passengers ?? totalPassengers)}
-                  </p>
-                </div>
-              </div>
-
-              {/* Feature B — cash to collect. Cash bookings never touch the
-          wallet, so this is the only place the driver sees what
-          passengers still owe in person: confirmed + completed cash
-          bookings (cancelled / no-show owe nothing). Per-ride rows
-          join the route label from the offered rides below. */}
-              {(data?.cashToCollect?.total ?? 0) > 0 ? (
-                <div className="card mt-6 border-2 border-forest/20 dark:border-mint/25">
-                  <h2 className="flex items-center gap-2 text-lg font-medium">
-                    <Banknote aria-hidden className="h-5 w-5" />
-                    {t("driver.cashTitle")}
-                  </h2>
-                  <p className="mt-1 text-2xl font-medium">{fmtMMK(data?.cashToCollect?.total ?? 0)}</p>
-                  <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">{t("driver.cashSub")}</p>
-                  <dl className="mt-3 space-y-1.5 text-sm">
-                    {(data?.cashToCollect?.byRide ?? []).map((row) => {
-                      const ride = rides.find((r) => r.id === row.rideId);
-                      return (
-                        <div key={row.rideId} className="flex justify-between gap-3">
-                          <dt className="min-w-0">
-                            {ride ? `${rideStart(ride)} → ${rideEnd(ride)}` : row.rideId}
-                            {ride?.status
-                              ? ` · ${ride.status === "completed" ? t("driver.cashCompleted") : t("driver.cashConfirmed")}`
-                              : ""}
-                            {` · ${t("driver.cashRiders", { n: row.count })}`}
-                          </dt>
-                          <dd className="shrink-0 font-medium">{fmtMMK(row.amount)}</dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                </div>
-              ) : null}
-
-              <div className="mt-6 grid grid-cols-1 gap-5">
-                <div className="card">
-                  <h2 className="text-lg font-medium">{t("driver.earnSummary")}</h2>
-                  <dl className="mt-3 space-y-1.5 text-sm">
-                    <div className="flex justify-between">
-                      <dt>{t("driver.baseFares")}</dt>
-                      <dd>{fmtMMK((earnings.base as number | undefined) ?? 0)}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt>{t("driver.bonus")}</dt>
-                      <dd>{fmtMMK((earnings.bonus as number | undefined) ?? 0)}</dd>
-                    </div>
-                    <div className="flex justify-between border-t border-forest/10 pt-1.5 font-medium dark:border-mint/10">
-                      <dt>{t("driver.estimatedTotal")}</dt>
-                      <dd>{fmtMMK(totalEarnings)}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt>{t("driver.rides")}</dt>
-                      <dd>{fmtNum((earnings.rideCount as number | undefined) ?? rides.length)}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt>{t("driver.passengers")}</dt>
-                      <dd>{fmtNum((earnings.passengerCount as number | undefined) ?? totalPassengers)}</dd>
-                    </div>
-                  </dl>
-                  <p className="mt-4 text-sm">
-                    {t("driver.walletBalance")} <span className="font-medium">{balance != null ? fmtMMK(balance) : "—"}</span>
-                  </p>
-                  <Link href="/wallet" className="btn-outline mt-3">
-                    {t("driver.openWallet")}
-                  </Link>
-                </div>
-              </div>
-
-              <div className="mt-10">
-                <h2 className="text-lg font-medium text-forest dark:text-mint">{t("driver.offered")}</h2>
-                {completeMsg ? (
-                  <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{completeMsg}</p>
-                ) : null}
-                {tripMsg ? <p className="mt-3 rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">{tripMsg}</p> : null}
-                {rides.length === 0 ? (
-                  <p className="mt-2 text-sm text-forest/60 dark:text-mint/60">
-                    {t("driver.noOffered")}{" "}
-                    <Link href="/offer-ride" className="underline">
-                      {t("driver.offerOne")}
-                    </Link>
-                  </p>
-                ) : (
-                  <div className="mt-4 grid grid-cols-1 gap-4">
-                    {rides.map((r) => (
-                      <div key={r.id}>
-                        <RideCard ride={r} showMatch={false} />
-                        {/* D3: passenger phones — the dashboard response includes
-                    them only for this ride's driver, confirmed bookings
-                    only. */}
-                        {ridePassengers(r).length > 0 ? (
-                          <p className="mt-2 px-1 text-sm text-forest/70 dark:text-mint/70">
-                            {t("driver.passengersLabel")}{" "}
-                            {ridePassengers(r).map((p, i) => (
-                              <span key={p.id ?? i}>
-                                {i > 0 ? ", " : ""}
-                                {p.name}
-                                {p.phone ? (
-                                  <>
-                                    {" "}
-                                    <a href={`tel:${p.phone}`} className="underline">
-                                      <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {p.phone}
-                                    </a>
-                                  </>
-                                ) : null}
-                              </span>
-                            ))}
-                          </p>
-                        ) : null}
-                        {r.status === "completed" ? (
-                          <p className="mt-2 px-1 text-sm font-medium text-forest dark:text-mint">
-                            <Check aria-hidden className="mr-1 inline h-4 w-4" />
-                            {t("driver.completed")}
-                          </p>
-                        ) : r.status === "open" || r.status === "full" ? (
-                          <div className="mt-3 px-1">
-                            {/* D4: trip states. Start becomes available within 2
-                        hours of departure (server enforces it); while the
-                        trip is started this page posts the phone's
-                        location every ~10s for the passenger live view. */}
-                            <p className="text-sm text-forest/70 dark:text-mint/70">
-                              {t("driver.tripStatus")}{" "}
-                              {rideTripStatus(r) === "started"
-                                ? t("driver.going")
-                                : rideTripStatus(r) === "arrived"
-                                  ? t("driver.arrived")
-                                  : t("driver.notStarted")}
-                            </p>
-                            <div className="mt-2 flex flex-wrap gap-2">
-                              {rideTripStatus(r) === "scheduled" ? (
-                                <button
-                                  type="button"
-                                  className="btn-primary"
-                                  disabled={tripBusyId === r.id}
-                                  onClick={() => tripAction(r, "start")}
-                                >
-                                  {tripBusyId === r.id ? (
-                                    t("driver.starting")
-                                  ) : (
-                                    <>
-                                      <Play aria-hidden className="mr-1 inline h-4 w-4 fill-current" />
-                                      {t("driver.startTrip")}
-                                    </>
-                                  )}
-                                </button>
-                              ) : null}
-                              {rideTripStatus(r) === "started" ? (
-                                <button
-                                  type="button"
-                                  className="btn-primary"
-                                  disabled={tripBusyId === r.id}
-                                  onClick={() => tripAction(r, "arrive")}
-                                >
-                                  {tripBusyId === r.id ? (
-                                    t("driver.recording")
-                                  ) : (
-                                    <>
-                                      <MapPin aria-hidden className="mr-1 inline h-4 w-4" />
-                                      {t("driver.arrived")}
-                                    </>
-                                  )}
-                                </button>
-                              ) : null}
-                            </div>
-                            {(() => {
-                              const tm = rideTime(r);
-                              const departed = tm ? new Date(tm).getTime() <= Date.now() : false;
-                              if (!departed) {
-                                return (
-                                  <p className="mt-3 text-sm text-forest/60 dark:text-mint/60">
-                                    {t("driver.completeAfter", { time: tm ? new Date(tm).toLocaleString() : "—" })}
-                                  </p>
-                                );
-                              }
-                              return (
-                                <>
-                                  {ridePassengers(r).length > 0 ? (
-                                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                                      {ridePassengers(r).map((p) =>
-                                        p.id ? (
-                                          <label
-                                            key={p.id}
-                                            className="flex items-center gap-1.5 text-sm text-forest/80 dark:text-mint/80"
-                                          >
-                                            <input
-                                              type="checkbox"
-                                              checked={(noShowByRide[r.id] ?? []).includes(p.id)}
-                                              onChange={() => toggleNoShow(r.id, p.id!)}
-                                            />
-                                            {t("driver.noShow", { name: p.name ?? "Passenger" })}
-                                          </label>
-                                        ) : null,
-                                      )}
-                                    </div>
-                                  ) : null}
-                                  <button
-                                    type="button"
-                                    className="btn-primary mt-2"
-                                    disabled={completingId === r.id}
-                                    onClick={() => completeRide(r)}
-                                  >
-                                    {completingId === r.id ? t("driver.completing") : t("driver.markCompleted")}
-                                  </button>
-                                  <p className="mt-1 text-xs text-forest/60 dark:text-mint/60">{t("driver.noShowNote")}</p>
-                                </>
-                              );
-                            })()}
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <DriverSummary data={data} rides={rides} activeRides={activeRides} />
+              <OfferedRides rides={rides} actions={actions} />
             </>
           )}
         </div>

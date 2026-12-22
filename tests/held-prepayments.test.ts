@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { heldPrepaymentTotal } from "../src/lib/money";
+import { heldPrepaymentTotal } from "../src/features/wallet/prepayments";
 
 describe("D8a: held prepayments are only the open requests' money", () => {
   test("one open request: its prepayment is held", () => {

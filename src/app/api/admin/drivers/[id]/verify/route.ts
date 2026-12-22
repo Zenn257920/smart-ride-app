@@ -9,8 +9,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { drivers } from "@/db/schema";
-import { getSessionUser, jsonError, requireAdmin } from "@/lib/api-helpers";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError, requireAdmin } from "@/server/api-helpers";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 const verifySchema = z.object({
   verified: z.boolean(),

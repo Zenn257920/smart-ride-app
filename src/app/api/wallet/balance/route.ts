@@ -9,9 +9,9 @@ import { NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { rideRequests, walletTransactions } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { heldPrepaymentTotal } from "@/lib/money";
-import { getBalance, getPendingTopups } from "@/lib/wallet";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { heldPrepaymentTotal } from "@/features/wallet/prepayments";
+import { getBalance, getPendingTopups } from "@/features/wallet/server/wallet";
 
 export async function GET() {
   const sessionUser = await getSessionUser();

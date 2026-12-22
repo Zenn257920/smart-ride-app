@@ -1,95 +1,25 @@
-/**
- * POST /api/rides/:id/book — mirrors the old app's bookRide
- * (database.js 1061-1307).
- *
- * Pricing (A2 fix — same segment split search shows, NOT the old simple
- * split): the price comes from routeMatcher.priceNewBooking, the exact
- * function findOptimalMatches uses. First rider pays the full ride price;
- * rider N pays their fair segment breakdown over everyone on board.
- * appFee = floor(fareShare * 5%). totalPrice (what the passenger pays)
- * = fareShare + appFee. driverPayment = fareShare (first rider: the
- * full price).
- *
- * B6: those amounts are PER SEAT. Booking N seats charges N x the
- * per-seat price (see multiSeatAmounts in src/lib/money), and the
- * modal shows exactly the scaled total (B3).
- *
- * The rider's own pickup/dropoff coords may be sent (the client sends
- * the coords it searched with) so the segment split uses the same inputs
- * as search. Without them the rider is treated as riding the driver's
- * full route, exactly as search treats a booking's passengers.
- *
- * e-wallet: totalPrice is deducted from the passenger ledger
- * ('ride_payment'), driverPayment is credited to the driver
- * ('ride_earning') and the 5% app fee is credited to the admin wallet
- * ('app_fee', see src/lib/admin-wallet). Cash: no ledger moves,
- * booking only — the fee on a cash fare is waived, not collected.
- *
- * When a 2nd+ rider joins, the fair segment split is recomputed over ALL
- * confirmed passengers (the same breakdowns that priced this booking)
- * and earlier e-wallet riders are refunded the difference (ledger
- * 'refund' + booking totalPrice/fareShare/app_fee/driverPayment
- * updated). The driver is debited ONLY the fare portion of each refund
- * (see splitRefund in src/lib/money) — never the app-fee part — the
- * admin wallet is debited the fee portion back, and driverPayment is
- * updated to the new fareShare so a later cancel debits exactly what
- * the driver still holds.
- *
- * A3 race guards (Neon HTTP driver has no transactions):
- * - The seat is taken by a GUARDED update:
- *     UPDATE rides SET seats_available = seats_available - N
- *     WHERE id = $1 AND seats_available >= N
- *   The affected-row count decides success — two simultaneous bookings
- *   cannot both take the last seat, and the count can never go below
- *   zero. The old check-then-write (read seats, compute, write) is gone.
- *   The hold happens AFTER the balance check and BEFORE any money
- *   moves; if the money/booking steps then fail, the seats are released
- *   again (compensating +N). A crash between hold and booking insert
- *   can still strand held seats — the known residual risk of having
- *   no transactions; it only ever costs seats, never money.
- * - B6: a booking may take N > 1 seats (price = per-seat price x N);
- *   the guard decrements by N, and the release adds N back.
- * - A driver cannot book their own ride (409).
- * - A passenger with a confirmed booking on this ride gets 409. The
- *   route pre-checks, and the partial unique index
- *   bookings_ride_passenger_confirmed_unique enforces it even when two
- *   requests race past the pre-check (insert 23505 -> seat released,
- *   409 returned).
- * - Idempotency: an `Idempotency-Key` header (or `idempotencyKey` body
- *   field) makes a retried request replay the stored 201 instead of
- *   charging/booking twice (see src/lib/idempotency). The stored body
- *   is JSON, so replayed `createdAt` values come back as ISO strings
- *   rather than Dates — the client already tolerates both.
- */
+/** Hold seats before charging. Release them on booking failure, never after a booking exists. */
 import { NextResponse } from "next/server";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { bookings, rides, user } from "@/db/schema";
-import { getSessionUser, jsonError, requireRole } from "@/lib/api-helpers";
+import { getSessionUser, jsonError, requireRole } from "@/server/api-helpers";
 import {
   extractIdempotencyKey,
   isUniqueViolation,
   isValidIdempotencyKey,
   runIdempotent,
   type StoredResponse,
-} from "@/lib/idempotency";
-import { dbIdempotencyStore } from "@/lib/idempotency-db";
-import { getAdminUserId } from "@/lib/admin-wallet";
-import { routeMatcher } from "@/lib/matching";
-import {
-  fairSplitRefundDeltas,
-  multiSeatAmounts,
-  repricedBookingAmounts,
-  splitRefund,
-} from "@/lib/money";
-import {
-  guardedDecrementN,
-  isDuplicateConfirmedBooking,
-  isOwnRide,
-} from "@/lib/race-guards";
-import { addTransaction, getBalance } from "@/lib/wallet";
-import { notifyUser } from "@/lib/notify";
+} from "@/server/idempotency";
+import { dbIdempotencyStore } from "@/server/idempotency-db";
+import { getAdminUserId } from "@/features/wallet/server/admin-wallet";
+import { routeMatcher } from "@/features/matching/route-matcher";
+import { multiSeatAmounts } from "@/features/wallet/ledger";
+import { guardedDecrementN, isDuplicateConfirmedBooking, isOwnRide } from "@/server/race-guards";
+import { addTransaction, getBalance } from "@/features/wallet/server/wallet";
+import { notifyUser } from "@/features/notifications/server/notify";
+import { repriceBookings } from "@/features/rides/server/reprice-bookings";
 
 const bookSchema = z.object({
   paymentMethod: z.enum(["ewallet", "cash"]),
@@ -245,7 +175,6 @@ async function doBook(
       endLng: riderCoords?.endLng ?? ride.endLng,
     },
   });
-  const isFirstRider = priced.isFirstRider;
   // B6: the segment price is PER SEAT — booking N seats charges N x
   // the per-seat fare/fee/total, and the driver is credited the
   // scaled fare. The modal shows exactly these scaled amounts (B3).
@@ -373,73 +302,14 @@ async function doBook(
     "booking",
   );
 
-  // 4. Fair-split refunds for earlier riders (2nd+ rider only).
-  // Reuses the SAME breakdowns that priced this booking (priced.*),
-  // so the refund matches the price search showed. The driver is
-  // debited only the fare portion of each refund (splitRefund) — the
-  // app-fee part is absorbed by the app, never by the driver — and the
-  // repriced booking's driverPayment is set to its new fareShare.
-  const refunds: Array<{ passengerId: string; refund: number }> = [];
-  if (!isFirstRider && confirmed.length > 0) {
-    for (let i = 0; i < confirmed.length; i++) {
-      const oldBooking = confirmed[i];
-      const newBreakdown = priced.breakdowns[i];
-      if (!newBreakdown) continue;
-      // B6: the breakdown is PER SEAT — an earlier booking holding
-      // several seats is repriced to its seat count x the new per-seat
-      // breakdown, never down to a single seat's price.
-      const newAmounts = multiSeatAmounts(
-        repricedBookingAmounts(newBreakdown),
-        oldBooking.seats ?? 1,
-      );
-      const split = splitRefund(
-        oldBooking.fareShare,
-        oldBooking.appFee,
-        newAmounts.fareShare,
-        newAmounts.appFee,
-      );
-      if (split.refundTotal <= 0) continue;
-
-      await db
-        .update(bookings)
-        .set(newAmounts)
-        .where(eq(bookings.id, oldBooking.id));
-
-      // Only e-wallet riders get money back; cash riders keep the new
-      // (lower) amount on record with no ledger move, as in the old app.
-      // Feature B: the `refunds` response lists REAL money moves only —
-      // a cash rider's repriced amount is not a refund (nothing was
-      // ever paid), so it must not appear here.
-      if (oldBooking.paymentMethod !== "cash") {
-        for (const delta of fairSplitRefundDeltas(
-          oldBooking.passengerId,
-          ride.driverId,
-          split,
-          false,
-          adminId,
-        )) {
-          await addTransaction({
-            userId: delta.userId,
-            type: delta.type,
-            amount: delta.amount,
-            description:
-              delta.type === "refund"
-                ? `↩ ခရီးသည်အသစ် ပါဝင်လာ၍ ပြန်အမ်းငွေ ${split.refundTotal.toLocaleString()} ကျပ် (${oldBooking.totalPrice.toLocaleString()} → ${newAmounts.totalPrice.toLocaleString()})`
-                : delta.type === "app_fee"
-                  ? `↩ ခရီးသည်အသစ် ပါဝင်လာ၍ App အခွန် ပြန်အမ်းငွေ ${split.feePortion.toLocaleString()} ကျပ်`
-                  : `↩ Since new Passenger Joined — ${split.farePortion.toLocaleString()} Kyats Refund`,
-            referenceId: rideId,
-          });
-        }
-        await notifyUser(
-          oldBooking.passengerId,
-          `${passengerName} joined your ride! Your cost ${oldBooking.totalPrice.toLocaleString()} → ${newAmounts.totalPrice.toLocaleString()} MMK, ${split.refundTotal.toLocaleString()} MMK refunded.`,
-          "refund",
-        );
-        refunds.push({ passengerId: oldBooking.passengerId, refund: split.refundTotal });
-      }
-    }
-  }
+  const refunds = await repriceBookings({
+    rideId,
+    driverId: ride.driverId,
+    adminId,
+    passengerName,
+    confirmed,
+    priced,
+  });
 
   return { status: 201, body: { booking, refunds } };
 }

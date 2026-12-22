@@ -7,18 +7,18 @@
  * only while the booking is 'confirmed' or 'completed'. The viewer IS
  * the passenger of every booking here, so they are a party to it; a
  * cancelled / no-show booking is over and the contact goes with it
- * (see src/lib/contact-privacy.ts). The key is dropped, not nulled,
+ * (see src/features/rides/contact-privacy.ts). The key is dropped, not nulled,
  * when it must not be shown.
  */
 import { NextResponse } from "next/server";
 import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { bookings, rides, user } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
 import {
   canSeeCounterpartyPhone,
   serializeWithCounterpartyPhone,
-} from "@/lib/contact-privacy";
+} from "@/features/rides/contact-privacy";
 
 export async function GET() {
   const sessionUser = await getSessionUser();

@@ -13,11 +13,11 @@
  * creating/joining the request, so accept moves no passenger money —
  * but it DOES credit the driver fareShare per member ('ride_earning')
  * and the admin appFee per member ('app_fee' on the admin wallet,
- * see src/lib/admin-wallet). Before this fix the driver was never
+ * see src/features/wallet/server/admin-wallet). Before this fix the driver was never
  * credited here while both cancel routes debited -driverPayment as if
  * paid, so cancelling an accepted-request ride drove the driver's
  * balance negative. Now the cancel paths reverse exactly what accept
- * credited (see src/lib/money).
+ * credited (see src/features/wallet/ledger).
  */
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
@@ -28,13 +28,13 @@ import {
   rideRequests,
   rides,
 } from "@/db/schema";
-import { getSessionUser, jsonError, requireDriver, requireRole } from "@/lib/api-helpers";
-import { getAdminUserId } from "@/lib/admin-wallet";
-import { routeMatcher } from "@/lib/matching";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
-import { acceptDriverDeltas, acceptFeeDeltas } from "@/lib/money";
-import { notifyUser } from "@/lib/notify";
-import { addTransaction } from "@/lib/wallet";
+import { getSessionUser, jsonError, requireDriver, requireRole } from "@/server/api-helpers";
+import { getAdminUserId } from "@/features/wallet/server/admin-wallet";
+import { routeMatcher } from "@/features/matching/route-matcher";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
+import { acceptDriverDeltas, acceptFeeDeltas } from "@/features/wallet/ledger";
+import { notifyUser } from "@/features/notifications/server/notify";
+import { addTransaction } from "@/features/wallet/server/wallet";
 
 export async function POST(
   _request: Request,

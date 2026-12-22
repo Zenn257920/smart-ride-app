@@ -9,18 +9,18 @@
  * RAISED their recorded totalPrice without anyone paying the
  * difference, and accept then credited the driver the raised
  * (never-paid) fareShares. No recalculation happens here any more
- * (see freezePricesOnLeave in src/lib/money); at accept the driver is
+ * (see freezePricesOnLeave in src/features/wallet/ledger); at accept the driver is
  * credited exactly the stored (paid) fareShares.
  */
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { requestPassengers, rideRequests } from "@/db/schema";
-import { getSessionUser, jsonError, requireRole } from "@/lib/api-helpers";
-import { freezePricesOnLeave } from "@/lib/money";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
-import { addTransaction } from "@/lib/wallet";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError, requireRole } from "@/server/api-helpers";
+import { freezePricesOnLeave } from "@/features/wallet/prepayments";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
+import { addTransaction } from "@/features/wallet/server/wallet";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 export async function POST(
   _request: Request,

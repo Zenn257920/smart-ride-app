@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   canSeeCounterpartyPhone,
   serializeWithCounterpartyPhone,
-} from "../src/lib/contact-privacy";
+} from "../src/features/rides/contact-privacy";
 
 describe("D3: counterparty phone is visible only to a party to a live booking", () => {
   test("passenger sees the driver phone on a confirmed booking", () => {

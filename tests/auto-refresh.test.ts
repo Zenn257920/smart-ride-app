@@ -2,10 +2,13 @@
 import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { REQUEST_LIST_FALLBACK_MS, useAutoRefresh } from "../src/lib/use-auto-refresh";
+import {
+  REQUEST_LIST_FALLBACK_MS,
+  useAutoRefresh,
+} from "../src/features/notifications/use-auto-refresh";
 
 const listeners = vi.hoisted(() => new Set<() => void>());
-vi.mock("../src/lib/push-client", () => ({
+vi.mock("../src/features/notifications/push-client", () => ({
   onForegroundPush(listener: () => void) {
     listeners.add(listener);
     return () => listeners.delete(listener);

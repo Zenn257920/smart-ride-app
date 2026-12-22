@@ -24,17 +24,17 @@ import {
   rides,
   user,
 } from "@/db/schema";
-import { getSessionUser, jsonError, parseDate, requireRole } from "@/lib/api-helpers";
-import { routeMatcher } from "@/lib/matching";
-import { isFutureDeparture } from "@/lib/money";
-import { expireOverdueRequests } from "@/lib/request-expiry";
+import { getSessionUser, jsonError, parseDate, requireRole } from "@/server/api-helpers";
+import { routeMatcher } from "@/features/matching/route-matcher";
+import { isFutureDeparture } from "@/features/rides/settlement";
+import { expireOverdueRequests } from "@/features/ride-requests/server/request-expiry";
 import {
   scorePendingRequests,
   scoreRequestsAgainstTrip,
   sortPendingByMatch,
-} from "@/lib/request-matching";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
-import { addTransaction, getBalance } from "@/lib/wallet";
+} from "@/features/ride-requests/request-matching";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
+import { addTransaction, getBalance } from "@/features/wallet/server/wallet";
 
 const createRequestSchema = z.object({
   startLabel: z.string().min(1),
@@ -221,7 +221,7 @@ export async function GET(request: Request) {
   // or the driver who accepted the request. List responses only surface
   // open requests to non-members (and ?mine=1 only to creator/members),
   // so the accepted-driver case cannot arise here — see
-  // src/lib/ride-request-privacy.ts.
+  // src/features/ride-requests/ride-request-privacy.ts.
   return NextResponse.json({
     requests: requests.map((r) => {
       const members = membersByRequest.get(r.id) ?? [];

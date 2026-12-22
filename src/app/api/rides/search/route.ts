@@ -9,7 +9,7 @@
  * can join (a request and an offer are two sides of the same trip).
  * A request matches when RouteMatcher scores it > 30 against the
  * searched trip AND its departure is within ±60 minutes
- * (REQUEST_MATCH_TIME_WINDOW_MINUTES in src/lib/request-matching —
+ * (REQUEST_MATCH_TIME_WINDOW_MINUTES in src/features/ride-requests/request-matching —
  * tighter than the matcher's own 120-minute window). Excluded: the
  * searcher's own requests, requests they already joined, non-open or
  * past-departure requests, and full requests (4 joined members — the
@@ -25,14 +25,14 @@ import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { bookings, requestPassengers, rideRequests, rides, user } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { routeMatcher } from "@/lib/matching";
-import { rateLimitResponse } from "@/lib/rate-limit";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { routeMatcher } from "@/features/matching/route-matcher";
+import { rateLimitResponse } from "@/server/rate-limit";
 import {
   isRequestFull,
   scoreRequestsAgainstTrip,
-} from "@/lib/request-matching";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
+} from "@/features/ride-requests/request-matching";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
 
 const searchQuerySchema = z.object({
   startLat: z.coerce.number().min(-90).max(90),

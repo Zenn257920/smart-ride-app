@@ -1,0 +1,85 @@
+.sr-workspace { position:relative; height:calc(100dvh - var(--header)); background:#eaece7 }
+.sr-map,.sr-cover { position:absolute; inset:0; overflow:hidden }
+.sr-tile-loader { position:absolute; inset:0; z-index:1; overflow:hidden; background:#eaece7 }
+.sr-tile-loader [role=status] {
+  position:absolute; top:50%; left:calc(50% + var(--panel)/2); transform:translate(-50%,-50%);
+  padding:12px 18px; border-radius:12px; color:white; background:#143b30; box-shadow:var(--shadow);
+}
+.sr-map .leaflet-tile-pane { filter: saturate(.65) contrast(.91) brightness(1.06) }
+.sr-cover { container-type: size; left: calc(var(--panel) + var(--gap)); overflow: visible; pointer-events:none }
+.sr-workspace:has(.sr-cover) { overflow:clip }
+.sr-art {
+  position:absolute;
+  left:49%;
+  top:52%;
+  width:min(100cqw,113.58cqh);
+  aspect-ratio:920/810;
+  transform:translate(-50%,-50%);
+}
+.sr-city { position:absolute; width:434.783%; height:444.444%; left:-163.587%; top:-150.247%; background: url(/yangon-route.svg) center/100% 100% }
+.sr-cover-line { position:absolute; inset:0; width:100%; stroke:white; stroke-width:11; fill:none; stroke-linecap:round; stroke-linejoin:round }
+.sr-cover-line use { stroke:#087655; stroke-width:7 }
+.sr-origin,.sr-arrival,.sr-art .sr-time { position:absolute; transform:translate(-50%,-50%) }
+.sr-origin { left:29.89%; top:19.88% }
+.sr-arrival { left:70.11%; top:80.25% }
+.sr-art strong,.leaflet-tooltip.sr-map-label,.sr-time,.leaflet-tooltip.sr-time,.sr-explore,.sr-picking {
+  box-shadow:var(--shadow);
+  border-radius:11px;
+  background:white;
+  border:0;
+  color:#17241f;
+  font-size:14px;
+  font-weight:600;
+  padding:11px 16px;
+  white-space:nowrap;
+}
+.sr-art strong { position:absolute; left:50%; transform:translateX(-50%) }
+.sr-origin strong { bottom:40px }
+.sr-arrival strong { top:33px }
+.sr-start,.sr-end,.sr-driver {
+  display:block;
+  width:25px;
+  height:25px;
+  background:#0a7956;
+  border:4px solid white;
+  border-radius:50%;
+  box-shadow:0 1px 5px #15422e35,0 0 0 11px #219c6330;
+}
+.sr-driver { background:#14483b; border-color:#a9dfbd }
+.sr-end {
+  width:33px;
+  height:33px;
+  background:#ee643d;
+  border:2.5px solid white;
+  border-radius:50% 50% 50% 2px;
+  transform:translateY(-21px) rotate(-45deg);
+  box-shadow:-2px 3px 5px #49201229;
+  display:grid;
+  place-items:center;
+}
+.sr-pin .sr-end { margin-left:-4px }
+.sr-end:after { content:""; width:10px; height:10px; background:white; border-radius:50% }
+.sr-map-label span { display:block; max-width: min(170px,32vw); text-overflow:ellipsis; overflow:hidden }
+.leaflet-tooltip.sr-map-label:before { display:none }
+.sr-time,.leaflet-tooltip.sr-time {
+  background:#143b30;
+  color:white;
+  display:flex;
+  gap:7px;
+  align-items:center;
+  font-size:13px;
+  padding:10px 13px;
+}
+.leaflet-tooltip.sr-time:before { border-left-color:#143b30 }
+.sr-art .sr-time { left:44.46%; top:49%; transform:translate(calc(-100% - 12px),-50%) }
+.sr-tools,.sr-explore { position:absolute; right:30px; bottom:38px; pointer-events:auto }
+.sr-explore,.sr-picking { display:flex; align-items:center; gap:8px }
+.sr-picking { top:16px; left:calc(50% + var(--panel)/2); position:absolute; transform:translateX(-50%); z-index:2 }
+.sr-tools { display:grid; gap:13px }
+.sr-tools div,.sr-tools>button { background:var(--paper); box-shadow:var(--shadow); border-radius:13px; overflow:hidden }
+.sr-tools button { width:46px; height:46px }
+.sr-tools button svg { width:20px }
+.sr-tools button:hover { background:var(--soft) }
+.sr-tools div button { border-radius:0 }
+.sr-tools button+button { border-top:1px solid var(--line) }
+.sr-tools>button { color:var(--green) }

@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { pushTokens } from "@/db/schema";
-import { getSessionUser, jsonError, readJsonBody } from "@/lib/api-helpers";
+import { getSessionUser, jsonError, readJsonBody } from "@/server/api-helpers";
 
 function readToken(body: unknown): string | null {
   if (!body || typeof body !== "object") return null;

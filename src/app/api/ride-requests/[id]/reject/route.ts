@@ -11,8 +11,8 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { requestRejections, rideRequests } from "@/db/schema";
-import { getSessionUser, jsonError, requireDriver, requireRole } from "@/lib/api-helpers";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
+import { getSessionUser, jsonError, requireDriver, requireRole } from "@/server/api-helpers";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
 
 export async function POST(
   _request: Request,

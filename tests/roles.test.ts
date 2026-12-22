@@ -20,7 +20,7 @@ import {
   roleMatches,
   signupRoleSchema,
   USER_ROLES,
-} from "../src/lib/roles";
+} from "../src/features/auth/roles";
 
 function src(rel: string): string {
   return readFileSync(join(process.cwd(), "src", rel), "utf8");
@@ -72,7 +72,8 @@ describe("roleMatches — the decision behind requireRole", () => {
 describe("Better Auth stores user_type at signup", () => {
   function testAuth() {
     return betterAuth({
-      // Same additionalFields as src/lib/auth.ts (phone + user_type).
+      baseURL: "http://localhost:3000",
+      // Same additionalFields as src/features/auth/server/auth.ts (phone + user_type).
       database: memoryAdapter({
         user: [],
         session: [],
@@ -181,7 +182,7 @@ describe("role enforcement is wired into the API routes", () => {
 
 describe("role-branched navigation", () => {
   test("top nav: passenger never sees Offer, driver never sees Ride Requests", () => {
-    const nav = src("components/Nav.tsx");
+    const nav = src("shared/layout/Nav.tsx");
     expect(hrefsOf(nav, "PASSENGER_LINKS")).toEqual([
       "/dashboard",
       "/find-ride",
@@ -201,12 +202,12 @@ describe("role-branched navigation", () => {
   });
 
   test("bottom nav: passenger gets Request, driver gets Offer + Driver", () => {
-    const bottom = src("components/BottomNav.tsx");
+    const bottom = src("shared/layout/BottomNav.tsx");
     // Both layouts use the same role-checked list. Secondary actions live
     // in the account menu so only the three main tabs need bottom space.
     expect(bottom).toContain('mainLinks(user?.user_type === "driver", !!user)');
     expect(bottom).toContain("links.filter(item => !item.menu)");
-    expect(src("components/Nav.tsx")).toContain("driver ? DRIVER_LINKS : PASSENGER_LINKS");
+    expect(src("shared/layout/Nav.tsx")).toContain("driver ? DRIVER_LINKS : PASSENGER_LINKS");
   });
 
   test("dashboard cards are role-filtered and the become-a-driver card is gone", () => {

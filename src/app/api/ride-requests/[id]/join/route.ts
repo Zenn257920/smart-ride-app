@@ -16,21 +16,26 @@
  * updated to the new share. A5: a member whose recomputed share RISES is
  * NOT charged extra and their recorded share is NOT raised either — it
  * stays frozen at what they paid (see joinRepriceForMember in
- * src/lib/money), so the recorded totalPrice never exceeds paidAmount.
+ * src/features/wallet/ledger), so the recorded totalPrice never exceeds paidAmount.
  */
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { requestPassengers, rideRequests, user } from "@/db/schema";
-import { getSessionUser, jsonError, requireRole } from "@/lib/api-helpers";
-import { routeMatcher, PICKUP_THRESHOLD_KM, DROPOFF_THRESHOLD_KM } from "@/lib/matching";
-import { joinRepriceForMember } from "@/lib/money";
-import { MAX_REQUEST_MEMBERS } from "@/lib/request-matching";
-import { recalcRequestBreakdown } from "@/lib/ride-requests";
-import { serializeRideRequest } from "@/lib/ride-request-privacy";
-import { addTransaction, getBalance } from "@/lib/wallet";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError, requireRole } from "@/server/api-helpers";
+import { bearing, bearingDifference, pointToSegment } from "@/features/matching/geometry";
+import {
+  BEARING_MAX_DIFF_DEG,
+  PICKUP_THRESHOLD_KM,
+  DROPOFF_THRESHOLD_KM,
+} from "@/features/matching/config";
+import { joinRepriceForMember } from "@/features/wallet/prepayments";
+import { MAX_REQUEST_MEMBERS } from "@/features/ride-requests/request-matching";
+import { recalcRequestBreakdown } from "@/features/ride-requests/ride-requests";
+import { serializeRideRequest } from "@/features/ride-requests/ride-request-privacy";
+import { addTransaction, getBalance } from "@/features/wallet/server/wallet";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 const joinSchema = z.object({
   startLabel: z.string().min(1),
@@ -111,26 +116,26 @@ export async function POST(
   const requestHasGPS =
     rideRequest.startLat != null && rideRequest.endLat != null;
   if (joinerHasGPS && requestHasGPS) {
-    const jBearing = routeMatcher._bearing(
+    const jBearing = bearing(
       data.startLat,
       data.startLng,
       data.endLat,
       data.endLng,
     );
-    const rBearing = routeMatcher._bearing(
+    const rBearing = bearing(
       rideRequest.startLat as number,
       rideRequest.startLng as number,
       rideRequest.endLat as number,
       rideRequest.endLng as number,
     );
-    const bearingDiff = routeMatcher._bearingDiff(jBearing, rBearing);
-    if (bearingDiff > routeMatcher.BEARING_MAX_DIFF_DEG) {
+    const angleDifference = bearingDifference(jBearing, rBearing);
+    if (angleDifference > BEARING_MAX_DIFF_DEG) {
       return jsonError(
-        `❌ Diff Direction (${Math.round(bearingDiff)}° Diff) Find same direction request`,
+        `❌ Diff Direction (${Math.round(angleDifference)}° Diff) Find same direction request`,
         409,
       );
     }
-    const pu = routeMatcher._pointToSegment(
+    const pu = pointToSegment(
       data.startLng,
       data.startLat,
       rideRequest.startLng as number,
@@ -138,7 +143,7 @@ export async function POST(
       rideRequest.endLng as number,
       rideRequest.endLat as number,
     );
-    const dr = routeMatcher._pointToSegment(
+    const dr = pointToSegment(
       data.endLng,
       data.endLat,
       rideRequest.startLng as number,

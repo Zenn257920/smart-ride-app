@@ -19,22 +19,11 @@
  *
  * Run: npm run db:seed
  */
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { eq } from "drizzle-orm";
+import { loadLocalEnv } from "../src/server/environment";
 
-// NOTE: src modules are imported dynamically inside main() — static imports
-// are hoisted and would evaluate src/db + src/lib/auth BEFORE the .env.local
-// loading below runs (tsx does not load .env files itself).
-const envPath = resolve(process.cwd(), ".env.local");
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, "utf8").split("\n")) {
-    const match = line.match(/^\s*([A-Z_]+)=(.*)$/);
-    if (match && !process.env[match[1]]) {
-      process.env[match[1]] = match[2].trim().replace(/^["']|["']$/g, "");
-    }
-  }
-}
+// Load configuration before the dynamic imports of the database and authentication.
+loadLocalEnv();
 
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD;
 const OPENING_BALANCE_DESCRIPTION = "Opening balance (demo seed)";
@@ -318,9 +307,9 @@ async function main() {
   const { db } = await import("../src/db");
   const { bookings, drivers, rides, user, walletTransactions } =
     await import("../src/db/schema");
-  const { auth } = await import("../src/lib/auth");
-  const { APP_TAX_RATE, DEFAULT_PRICE, routeMatcher } =
-    await import("../src/lib/matching");
+  const { auth } = await import("../src/features/auth/server/auth");
+  const { APP_TAX_RATE, DEFAULT_PRICE } = await import("../src/features/matching/config");
+  const { routeMatcher } = await import("../src/features/matching/route-matcher");
 
   async function findUserByEmail(email: string) {
     const rows = await db

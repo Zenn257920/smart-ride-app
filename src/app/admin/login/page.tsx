@@ -3,23 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signIn, signOut, useSession } from "@/lib/auth-client";
-import { apiFetch } from "@/lib/api";
-import { useLanguage } from "@/lib/i18n";
+import { signIn, signOut, useSession } from "@/features/auth/auth-client";
+import { apiFetch } from "@/shared/http";
+import { useLanguage } from "@/shared/i18n/i18n";
 
-/**
- * /admin/login — the admin-only sign-in page (2026-11-23).
- *
- * Separate from public /login on purpose: normal users never see an
- * admin entry point, and the admin account is pre-created by
- * scripts/create-admin.ts (never via public signup).
- *
- * Flow: sign in with Better Auth, then check /api/admin/me. Admins go
- * to /admin; anyone else is signed straight back out and sees the one
- * generic error below — the page never says whether the account
- * exists, whether the password was wrong, or whether the account
- * simply is not an admin.
- */
+// Keep all authentication failures indistinguishable on the admin sign-in form.
+async function isAdminSession() {
+  const session = await apiFetch<{ isAdmin?: boolean }>("/api/admin/me");
+  return session.isAdmin === true;
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
@@ -40,10 +33,11 @@ export default function AdminLoginPage() {
       return;
     }
     let cancelled = false;
-    apiFetch<{ isAdmin?: boolean }>("/api/admin/me")
-      .then((me) => {
-        if (!cancelled && me.isAdmin) router.replace("/admin");
-        else if (!cancelled) setChecking(false);
+    isAdminSession()
+      .then((isAdmin) => {
+        if (cancelled) return;
+        if (isAdmin) router.replace("/admin");
+        else setChecking(false);
       })
       .catch(() => {
         if (!cancelled) setChecking(false);
@@ -60,8 +54,7 @@ export default function AdminLoginPage() {
     try {
       const res = await signIn.email({ email: email.trim(), password });
       if (res?.error) throw new Error(t("admin.genericError"));
-      const me = await apiFetch<{ isAdmin?: boolean }>("/api/admin/me");
-      if (!me.isAdmin) {
+      if (!(await isAdminSession())) {
         // Signed in fine, but not an admin: sign straight back out so
         // no non-admin session lingers from this page.
         await signOut();
@@ -70,8 +63,6 @@ export default function AdminLoginPage() {
       router.push("/admin");
       router.refresh();
     } catch {
-      // One generic message for every failure — see the comment at the
-      // top of this file. The real reason is never shown.
       setError(t("admin.genericError"));
     } finally {
       setLoading(false);

@@ -11,7 +11,7 @@ import {
   otpIdentifier,
   splitStoredOtp,
   verifiedIdentifier,
-} from "../src/lib/otp";
+} from "../src/features/auth/server/otp";
 import {
   MailNotConfiguredError,
   buildSignupOtpEmail,
@@ -19,8 +19,8 @@ import {
   mailPass,
   mailUser,
   sendSignupOtpEmail,
-} from "../src/lib/mail";
-import { createRateLimiter, RATE_LIMITS } from "../src/lib/rate-limit";
+} from "../src/features/auth/server/mail";
+import { createRateLimiter, RATE_LIMITS } from "../src/server/rate-limit";
 
 const NOW = new Date("2026-11-23T07:00:00+06:30");
 

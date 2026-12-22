@@ -8,8 +8,8 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { walletTransactions } from "@/db/schema";
-import { getSessionUser, jsonError, requireAdmin } from "@/lib/api-helpers";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError, requireAdmin } from "@/server/api-helpers";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 export async function POST(
   _request: Request,

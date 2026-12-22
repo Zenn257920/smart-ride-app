@@ -19,7 +19,7 @@
  * the one worker, and it both caches static assets and shows
  * background pushes. The Firebase web config below is the PUBLIC
  * client config (project smart-ride-91736) — safe to embed; keep it
- * in sync with src/lib/push-client.ts (FIREBASE_CONFIG).
+ * in sync with src/features/notifications/push-client.ts (FIREBASE_CONFIG).
  */
 const STATIC_CACHE = "sharedride-static-v2";
 
@@ -66,7 +66,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 // --- Firebase Cloud Messaging: background push ---------------------------
-// Data-only messages (see src/lib/push.ts): the server sends only
+// Data-only messages (see src/features/notifications/server/push.ts): the server sends only
 // { title, body } in `data`, and this handler renders the notification
 // itself. A `notification` payload would be shown twice (once by FCM,
 // once by this handler), so the server never sends one.
@@ -95,7 +95,7 @@ try {
       data: { url: "/my-rides" },
     });
   });
-} catch (e) {
+} catch {
   // Push unavailable (e.g. the gstatic CDN is blocked) — the PWA
   // cache above still works; only background pushes are lost.
 }

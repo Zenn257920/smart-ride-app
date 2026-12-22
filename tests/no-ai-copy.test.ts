@@ -5,10 +5,10 @@ import { join } from "node:path";
 // The app does NO AI/Gemini matching — routes are matched by location and
 // time. Nothing the user can see (rendered text, metadata, aria labels,
 // manifest) may claim otherwise. Code comments / internal docs may still
-// mention AI as history (e.g. src/lib/matching.ts); this test only scans
+// mention AI as history (e.g. src/features/matching/route-matcher.ts); this test only scans
 // the user-facing sources.
-const USER_FACING_DIRS = ["src/app", "src/components"];
-const USER_FACING_FILES = ["public/manifest.webmanifest", "src/lib/i18n.tsx"];
+const USER_FACING_DIRS = ["src/app", "src/features", "src/shared"];
+const USER_FACING_FILES = ["public/manifest.webmanifest"];
 
 const BANNED: RegExp[] = [
   /AI-Powered/,
@@ -56,13 +56,13 @@ describe("no AI copy in user-facing strings", () => {
   });
 
   test("honest replacement wording is present (guards against a vacuous pass)", () => {
-    const planner = readFileSync("src/components/BookRide.tsx", "utf8");
+    const planner = readFileSync("src/features/rides/BookRide.tsx", "utf8");
     expect(planner).toContain('t("find.title")');
     expect(planner).toContain("departureTime:");
     expect(planner).toContain("startLat:");
     const layout = readFileSync("src/app/layout.tsx", "utf8");
     expect(layout).toContain("လမ်းကြောင်းနဲ့ အချိန်တူ ခရီးသည်တွေနဲ့ ချိတ်ဆက်ပေးတဲ့ Carpooling");
-    const footer = readFileSync("src/components/Footer.tsx", "utf8");
+    const footer = readFileSync("src/shared/layout/Footer.tsx", "utf8");
     expect(footer).toContain('t("footer.rights")');
   });
 });

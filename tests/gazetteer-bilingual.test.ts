@@ -4,12 +4,12 @@
  * Nominatim's Burmese handling is inconsistent — verified live:
  * "သင်္ဃန်းကျွန်း" returns zero results while "Thingangyun" resolves,
  * even though OSM has the Burmese name. So the local gazetteer
- * (src/lib/yangon-places.ts) is the bilingual guarantee: EVERY entry
+ * (src/features/maps/yangon-places.ts) is the bilingual guarantee: EVERY entry
  * must resolve via localMatches in BOTH scripts, without depending
  * on the Nominatim fallback.
  */
 import { describe, expect, test } from "vitest";
-import { localMatches, YANGON_PLACES } from "../src/lib/yangon-places";
+import { localMatches, YANGON_PLACES } from "../src/features/maps/yangon-places";
 
 function containsPlace(
   hits: Array<{ lat: number; lng: number }>,

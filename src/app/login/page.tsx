@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signIn } from "@/lib/auth-client";
-import { apiFetch } from "@/lib/api";
-import { normalizePhone } from "@/lib/phone";
-import { useLanguage } from "@/lib/i18n";
+import { signIn } from "@/features/auth/auth-client";
+import { apiFetch } from "@/shared/http";
+import { normalizePhone } from "@/features/auth/phone";
+import { useLanguage } from "@/shared/i18n/i18n";
 
 function looksLikePhone(id: string): boolean {
   const t = id.trim();

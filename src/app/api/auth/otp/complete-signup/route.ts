@@ -17,11 +17,11 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db";
 import { user, verification } from "@/db/schema";
-import { auth } from "@/lib/auth";
-import { jsonError } from "@/lib/api-helpers";
-import { normalizeEmail, verifiedIdentifier } from "@/lib/otp";
-import { normalizePhone } from "@/lib/phone";
-import { signupRoleSchema } from "@/lib/roles";
+import { auth } from "@/features/auth/server/auth";
+import { jsonError } from "@/server/api-helpers";
+import { normalizeEmail, verifiedIdentifier } from "@/features/auth/server/otp";
+import { normalizePhone } from "@/features/auth/phone";
+import { signupRoleSchema } from "@/features/auth/roles";
 
 const completeSchema = z.object({
   email: z.email({ message: "အီးမေးလ် မှားနေပါသည်။" }),
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
 
   // asResponse: true so the session cookie Better Auth sets is carried
   // back to the caller (same pattern as phone-login). user_type is a
-  // Better Auth additional field (see src/lib/auth.ts) — it is stored
+  // Better Auth additional field (see src/features/auth/server/auth.ts) — it is stored
   // on the user row exactly like phone.
   const res = await auth.api
     .signUpEmail({

@@ -11,8 +11,8 @@
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { rateLimitResponse, routeCache } from "@/lib/rate-limit";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { rateLimitResponse, routeCache } from "@/server/rate-limit";
 
 const coordSchema = z
   .string()

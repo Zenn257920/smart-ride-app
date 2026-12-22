@@ -16,8 +16,8 @@
 import { describe, expect, test } from "vitest";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
-import { parseAdminEnv } from "../src/lib/admin-account";
-import { ADMIN_LOGIN_GENERIC_ERROR } from "../src/lib/admin-account";
+import { parseAdminEnv } from "../src/features/admin/admin-account";
+import { my } from "../src/shared/i18n/my";
 
 describe("parseAdminEnv — create-admin refuses to run without env", () => {
   test("missing both vars → usage error", () => {
@@ -76,14 +76,15 @@ describe("parseAdminEnv — create-admin refuses to run without env", () => {
 
 describe("admin login error — one generic message, no leak", () => {
   test("the generic error says 'admin only' and nothing about the account", () => {
-    expect(ADMIN_LOGIN_GENERIC_ERROR).toContain("စီမံခန့်ခွဲသူ");
-    expect(ADMIN_LOGIN_GENERIC_ERROR).not.toMatch(/စကားဝှက်|မရှိ|မှား/);
+    expect(my["admin.genericError"]).toContain("စီမံခန့်ခွဲသူ");
+    expect(my["admin.genericError"]).not.toMatch(/စကားဝှက်|မရှိ|မှား/);
   });
 });
 
 describe("Better Auth duplicate rejection — the signup backstop", () => {
   function testAuth() {
     return betterAuth({
+      baseURL: "http://localhost:3000",
       // The memory adapter needs one array per model, created up
       // front — an empty db object throws "Model user not found".
       database: memoryAdapter({

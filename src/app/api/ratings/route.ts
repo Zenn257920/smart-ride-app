@@ -10,8 +10,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { bookings, ratings, rides } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { isRateableBooking } from "@/lib/money";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { isRateableBooking } from "@/features/rides/settlement";
 
 const ratingSchema = z.object({
   bookingId: z.string().min(1),

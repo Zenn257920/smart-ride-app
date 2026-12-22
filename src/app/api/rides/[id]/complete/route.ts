@@ -4,7 +4,7 @@
  * Body: { noShowBookingIds?: string[] } — confirmed bookings of this
  * ride whose passenger did not show up.
  *
- * Rules (see src/lib/money, "D1 — complete-ride settlement"):
+ * Rules (see src/features/rides/settlement):
  * - Only the ride's driver, only for rides still 'open'/'full', and
  *   only AFTER the departure time (canCompleteRide). A second call
  *   fails because the ride is then 'completed'.
@@ -28,9 +28,9 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { bookings, rides } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
-import { canCompleteRide, settleRideCompletion } from "@/lib/money";
-import { notifyUser } from "@/lib/notify";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
+import { canCompleteRide, settleRideCompletion } from "@/features/rides/settlement";
+import { notifyUser } from "@/features/notifications/server/notify";
 
 const completeSchema = z.object({
   noShowBookingIds: z.array(z.string().min(1)).max(10).optional().default([]),

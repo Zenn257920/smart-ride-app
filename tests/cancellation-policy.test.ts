@@ -2,22 +2,22 @@ import { describe, expect, test } from "vitest";
 import {
   acceptDriverDeltas,
   cancelBookingDeltas,
+  type LedgerDelta,
+} from "../src/features/wallet/ledger";
+import {
   cancelBookingDeltasForPolicy,
   cancelPolicy,
-  driverNetEarnings,
-  freezePricesOnLeave,
-  isFutureDeparture,
-  isRateableBooking,
-  joinRepriceForMember,
   partialCancelRefund,
   passengerRefundForPolicy,
-  type LedgerDelta,
-} from "../src/lib/money";
+} from "../src/features/wallet/cancellation";
 import {
-  guardedStatusTransition,
-  simulateGuardedTransitions,
-} from "../src/lib/race-guards";
-import { PICKUP_THRESHOLD_KM, DROPOFF_THRESHOLD_KM } from "../src/lib/matching";
+  driverNetEarnings,
+  isFutureDeparture,
+  isRateableBooking,
+} from "../src/features/rides/settlement";
+import { freezePricesOnLeave, joinRepriceForMember } from "../src/features/wallet/prepayments";
+import { guardedStatusTransition, simulateGuardedTransitions } from "../src/server/race-guards";
+import { PICKUP_THRESHOLD_KM, DROPOFF_THRESHOLD_KM } from "../src/features/matching/config";
 
 /** Sum of ledger moves for one user — balance = SUM(amount). */
 function balanceOf(moves: LedgerDelta[], userId: string): number {
@@ -353,7 +353,7 @@ describe("A8: join thresholds match search thresholds (matching.ts)", () => {
     // JOIN_DROPOFF_KM = DROPOFF_THRESHOLD_KM, so the values above ARE
     // the join thresholds. This test pins the shared constants so a
     // future edit cannot silently split them again.
-    const matching = await import("../src/lib/matching");
+    const matching = await import("../src/features/matching/config");
     expect(matching.PICKUP_THRESHOLD_KM).toBe(2.0);
     expect(matching.DROPOFF_THRESHOLD_KM).toBe(2.5);
   });

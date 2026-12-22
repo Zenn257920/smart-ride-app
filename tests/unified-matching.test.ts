@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { RouteMatcher } from "../src/lib/matching";
-import { expiryRefundDeltas } from "../src/lib/money";
+import { RouteMatcher } from "../src/features/matching/route-matcher";
+import { expiryRefundDeltas } from "../src/features/wallet/prepayments";
 import {
   isRequestFull,
   isWithinRequestMatchWindow,
@@ -14,7 +14,7 @@ import {
   scoreRequestsAgainstTrip,
   shouldExpireRequest,
   sortPendingByMatch,
-} from "../src/lib/request-matching";
+} from "../src/features/ride-requests/request-matching";
 
 function src(rel: string): string {
   return readFileSync(join(process.cwd(), "src", rel), "utf8");
@@ -205,7 +205,7 @@ describe("lazy expiry", () => {
   });
 
   test("expiry is exactly-once: guarded open -> expired flip gates the refund", () => {
-    const expiry = src("lib/request-expiry.ts");
+    const expiry = src("features/ride-requests/server/request-expiry.ts");
     // The flip only matches an 'open' row (same pattern as accept's
     // guarded update) and a 0-row result skips the refund entirely.
     expect(expiry).toContain('eq(rideRequests.status, "open")');
@@ -233,7 +233,7 @@ describe("search returns joinable requests (piece 1)", () => {
     expect(route).toContain("requestMatches");
     expect(route).toContain("scoreRequestsAgainstTrip");
     // The ±60-minute window lives in the shared helper the route calls.
-    expect(src("lib/request-matching.ts")).toContain(
+    expect(src("features/ride-requests/request-matching.ts")).toContain(
       "REQUEST_MATCH_TIME_WINDOW_MINUTES = 60",
     );
     // Exclusions: own requests, already-joined, full requests.
@@ -251,7 +251,7 @@ describe("search returns joinable requests (piece 1)", () => {
 
   test("find-ride shows the request section with Join buttons", () => {
     expect(src("app/find-ride/page.tsx")).toContain("<BookRide");
-    const page = src("components/BookRide.tsx");
+    const page = src("features/rides/BookRide.tsx");
     expect(page).toContain('find.similarRequests');
     expect(page).toContain("requestMatches");
     expect(page).toContain("`/api/ride-requests/${req.id}/join`");

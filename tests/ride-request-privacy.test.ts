@@ -10,7 +10,7 @@ import { describe, expect, test } from "vitest";
 import {
   canSeePassengerPhone,
   serializeRideRequest,
-} from "../src/lib/ride-request-privacy";
+} from "../src/features/ride-requests/ride-request-privacy";
 
 const REQUEST = {
   id: "req-1",

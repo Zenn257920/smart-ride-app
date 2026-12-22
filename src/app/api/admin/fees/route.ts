@@ -5,12 +5,12 @@
  * When no admin account exists yet, the totals are all zero.
  */
 import { NextResponse } from "next/server";
-import { getSessionUser, jsonError, requireAdmin } from "@/lib/api-helpers";
+import { getSessionUser, jsonError, requireAdmin } from "@/server/api-helpers";
 import {
   getAdminFeeSummary,
   getAdminFeeTransactions,
   getAdminUserId,
-} from "@/lib/admin-wallet";
+} from "@/features/wallet/server/admin-wallet";
 
 export async function GET() {
   const sessionUser = await getSessionUser();

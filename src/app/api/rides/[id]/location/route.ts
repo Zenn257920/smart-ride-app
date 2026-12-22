@@ -6,7 +6,7 @@
  * The update is conditional on trip_status = 'started' — a location
  * posted before the trip starts (or after it arrived) is rejected
  * with 409 instead of silently storing a stale point. Only the latest
- * position is kept on the rides row (see src/lib/trip.ts); the
+ * position is kept on the rides row (see src/features/rides/trip.ts); the
  * passenger live view reads it from GET /api/rides/:id/live.
  */
 import { NextResponse } from "next/server";
@@ -14,7 +14,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { rides } from "@/db/schema";
-import { getSessionUser, jsonError } from "@/lib/api-helpers";
+import { getSessionUser, jsonError } from "@/server/api-helpers";
 
 const locationSchema = z.object({
   lat: z.number().min(-90).max(90),
