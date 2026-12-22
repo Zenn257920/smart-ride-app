@@ -27,8 +27,8 @@
  * most 4 joined members (creator + up to 3 joiners) —
  * MAX_REQUEST_MEMBERS.
  */
-import { RouteMatcher, routeMatcher } from "@/features/matching/route-matcher";
-import type { RideCoords } from "@/features/matching/types";
+import { RouteMatcher, routeMatcher } from "../matching/route-matcher";
+import type { RideCoords } from "../matching/types";
 
 /** ± minutes around the searched/offered departure a request may depart. */
 export const REQUEST_MATCH_TIME_WINDOW_MINUTES = 60;

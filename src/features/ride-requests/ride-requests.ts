@@ -7,8 +7,8 @@
  * Returns the breakdowns in the same order as the `members` array passed
  * in, so callers can map breakdown[i] back to members[i].
  */
-import { routeMatcher } from "@/features/matching/route-matcher";
-import type { PriceBreakdown } from "@/features/matching/types";
+import { routeMatcher } from "../matching/route-matcher";
+import type { PriceBreakdown } from "../matching/types";
 
 export interface RequestMember {
   passengerId: string;

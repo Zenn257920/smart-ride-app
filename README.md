@@ -5,6 +5,13 @@ request for other passengers to join. The app splits fares by route overlap.
 
 **Live:** [smart-ride-app-eight.vercel.app](https://smart-ride-app-eight.vercel.app)
 
+## Android and iPhone
+
+The [mobile app](mobile/README.md) contains native Android Studio and Xcode
+projects backed by this Next.js API. It has its own dependencies and checks.
+From `mobile/`, run `npm ci` and `npm run check`, then `npm run android` or
+`npm run ios` on macOS. Use a staging API for test rides and payments.
+
 ## How shared requests work
 
 1. A **passenger** requests a ride from A to B. The app prices the whole

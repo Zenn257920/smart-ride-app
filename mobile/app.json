@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "SharedRide",
+    "slug": "innovix-sharedride",
+    "scheme": "sharedride",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.innovix.sharedride",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Use your location for pickup or share your position with passengers during an active ride."
+      }
+    },
+    "android": {
+      "package": "com.innovix.sharedride",
+      "adaptiveIcon": {
+        "backgroundColor": "#09694b",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Use your location for pickup or share your position with passengers during an active ride.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#09694b",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 128
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "./plugins/withAndroidSigning"
+    ]
+  }
+}
