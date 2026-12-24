@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { geocode, type GeocodeHit } from "./directions";
 import { MapPin } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { localInputValue } from "@/shared/format";
+import type { useTripLocations } from "./use-trip-locations";
+import { useLanguage } from "@/shared/i18n";
 
 interface LocationFieldProps {
   id: string;
@@ -107,5 +109,47 @@ export default function LocationField({
         </ul>
       ) : null}
     </div>
+  );
+}
+
+interface TripFieldsProps {
+  mode: "offer" | "request";
+  locations: ReturnType<typeof useTripLocations>;
+  departureTime: string;
+  onDepartureChange: (value: string) => void;
+}
+
+export function TripFields({ mode, locations, departureTime, onDepartureChange }: TripFieldsProps) {
+  const { t } = useLanguage();
+  const request = mode === "request";
+  const departureId = request ? "reqDepartureTime" : "departureTime";
+
+  return (
+    <>
+      <LocationField
+        id={request ? "reqStartLocation" : "startLocation"}
+        label={t("find.from")}
+        {...locations.startField}
+      />
+      <LocationField
+        id={request ? "reqEndLocation" : "endLocation"}
+        label={t("find.to")}
+        {...locations.endField}
+      />
+      <div>
+        <label htmlFor={departureId} className="label">
+          {t("find.departure")}
+        </label>
+        <input
+          id={departureId}
+          className="input"
+          type="datetime-local"
+          min={localInputValue()}
+          value={departureTime}
+          onChange={(e) => onDepartureChange(e.target.value)}
+          required
+        />
+      </div>
+    </>
   );
 }

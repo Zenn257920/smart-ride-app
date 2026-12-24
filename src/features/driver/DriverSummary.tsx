@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Banknote } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import { fmtMMK, fmtNum } from "@/shared/format";
 import { rideEnd, ridePassengers, rideStart, type RideLike } from "@/features/rides/ride";
 import type { DashboardData } from "./dashboard";

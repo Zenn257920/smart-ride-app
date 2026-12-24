@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/features/auth/auth-client";
 import { MapPin } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 /**
  * Slim footer. A taxi app has no link farm: the old 4-column footer

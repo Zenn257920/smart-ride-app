@@ -77,17 +77,3 @@ export function buildRequestReceipt(
     memberCount,
   };
 }
-
-/** Shape of the create-request API response (for the receipt builder). */
-export interface CreateRequestResponse {
-  request?: Record<string, unknown>;
-  passenger?: Record<string, unknown>;
-}
-
-/** Shape of the join-request API response (for the receipt builder). */
-export interface JoinRequestResponse {
-  request?: Record<string, unknown>;
-  passenger?: Record<string, unknown>;
-  refunds?: Array<{ passengerId: string; refund: number }>;
-  memberCount?: number;
-}

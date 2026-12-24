@@ -12,7 +12,8 @@ import {
   type ReceivingAccount,
 } from "./payment-settings";
 import { Camera, Hourglass, X } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 import { PaymentStep } from "./PaymentStep";
 
 type TopupStep = 1 | 2 | 3 | 4;
@@ -125,12 +126,7 @@ export function TopupDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("wallet.topupTitle")}
-    >
+    <Modal label={t("wallet.topupTitle")} placement="bottom">
       <div className="card max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-medium">{t("wallet.topupTitle")}</h2>
@@ -355,6 +351,6 @@ export function TopupDialog({
           </>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

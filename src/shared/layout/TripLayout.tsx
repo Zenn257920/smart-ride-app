@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { CarFront, Map, MapPin, X } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 export function TripBanner({ title }: { title: string }) {
   const { t } = useLanguage();

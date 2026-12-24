@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { fmtMMK } from "@/shared/format";
 import { Check } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import type { PaymentProvider, ReceivingAccount } from "./payment-settings";
 
 interface PaymentStepProps {

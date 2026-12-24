@@ -44,16 +44,18 @@ From `mobile/`, run `npm ci` and `npm run check`, then `npm run android` or
 
 Start with the [codebase guide](docs/architecture.md) for a walkthrough of booking,
 request matching, driver tracking, and payments. For push notifications, see
-[Firebase setup](FIREBASE_PUSH_SETUP.md).
+[Firebase setup](docs/firebase-push.md). The [original project materials](docs/legacy/)
+describe the earlier HTML and JavaScript version.
 
 | Folder | Responsibility |
 | --- | --- |
-| `src/app/` | Next.js routes, page composition and API handlers |
+| `src/app/` | Next.js pages, layouts and API handlers |
+| `src/app/styles/` | Stylesheets loaded in order by `src/app/globals.css` |
 | `src/features/` | Feature components, hooks, models, business rules and services |
 | `src/shared/` | Common HTTP helpers, formatting, language and layout |
 | `src/server/` | Session and role checks, environment loading, rate limits and safe retries |
 | `src/db/` and `drizzle/` | Database client, schema and migrations |
-| `src/styles/` | Stylesheets imported in order by `src/app/sharedride.css` |
+| `public/` | Public images, fonts, PWA manifest and service worker |
 | `tests/` | Vitest suites |
 | `scripts/` | Seeding, admin setup, migrations and smoke tests |
 

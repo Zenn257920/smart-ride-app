@@ -3,7 +3,7 @@
 import Link from "next/link";
 import RideCard from "@/features/rides/RideCard";
 import { Check, MapPin, Phone, Play } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import { ridePassengers, rideTime, rideTripStatus, type RideLike } from "@/features/rides/ride";
 import type { useTripActions } from "./use-trip-actions";
 

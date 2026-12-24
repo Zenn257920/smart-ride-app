@@ -4,10 +4,19 @@ import { useAutoRefresh } from "./use-auto-refresh";
 import { useEffect, useRef, useState } from "react";
 import { apiFetch, asArray } from "@/shared/http";
 import { fmtTime } from "@/shared/format";
-import type { NotificationLike } from "./notification";
 import { Bell } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import PushEnableButton from "./PushEnableButton";
+
+interface NotificationLike {
+  id: string;
+  message?: string;
+  type?: string;
+  read?: boolean;
+  createdAt?: string;
+  created_at?: string;
+  [key: string]: unknown;
+}
 
 export default function NotificationsBell() {
   const { t } = useLanguage();

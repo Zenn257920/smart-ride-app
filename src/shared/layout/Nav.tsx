@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "@/features/auth/auth-client";
 import ThemeToggle from "./ThemeToggle";
 import NotificationsBell from "@/features/notifications/NotificationsBell";
-import { LanguageToggle, useLanguage } from "@/shared/i18n/i18n";
+import { LanguageToggle, useLanguage } from "@/shared/i18n";
 
 import {
   CarFront,

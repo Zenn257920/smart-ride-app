@@ -18,11 +18,6 @@ export type UserRole = "passenger" | "driver";
 
 export const USER_ROLES: readonly UserRole[] = ["passenger", "driver"];
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  passenger: "ခရီးသည်",
-  driver: "ယာဉ်မောင်း",
-};
-
 /** Zod enum for the signup role field — anything else is rejected (400). */
 export const signupRoleSchema = z.enum(["passenger", "driver"]);
 

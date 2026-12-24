@@ -3,14 +3,26 @@
 import { useAutoRefresh } from "@/features/notifications/use-auto-refresh";
 import { useEffect, useRef, useState } from "react";
 import { YangonCover } from "@/shared/layout/TripLayout";
-import AuthGuard from "@/features/auth/AuthGuard";
+import { AuthGuard } from "@/features/auth/guards";
 import { apiFetch, asArray } from "@/shared/http";
 import { fmtMMK, fmtTime } from "@/shared/format";
-import type { WalletTx } from "@/features/wallet/transaction";
 import { Hourglass, X, ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Plus } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 import { TopupDialog } from "@/features/wallet/TopupDialog";
 import type { PaymentProvider } from "@/features/wallet/payment-settings";
+
+interface WalletTx {
+  id: string;
+  type?: string;
+  amount?: number;
+  description?: string;
+  status?: string;
+  createdAt?: string;
+  created_at?: string;
+  referenceId?: string;
+  [key: string]: unknown;
+}
 
 export default function WalletPage() {
   return (
@@ -193,12 +205,7 @@ function WalletInner() {
       )}
 
       {withdrawOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("wallet.withdrawTitle")}
-        >
+        <Modal label={t("wallet.withdrawTitle")}>
           <div className="card w-full max-w-sm">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-lg font-medium">{t("wallet.withdrawTitle")}</h2>
@@ -236,7 +243,7 @@ function WalletInner() {
               {withdrawBusy ? t("wallet.withdrawing") : t("wallet.withdrawBtn")}
             </button>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

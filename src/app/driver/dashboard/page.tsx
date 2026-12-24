@@ -8,9 +8,10 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { TripBanner, YangonCover } from "@/shared/layout/TripLayout";
 import Link from "next/link";
-import AuthGuard from "@/features/auth/AuthGuard";
+import { AuthGuard } from "@/features/auth/guards";
 import { RefreshCw } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 import { apiFetch, asArray } from "@/shared/http";
 import { fmtMMK } from "@/shared/format";
 import {
@@ -242,12 +243,7 @@ function DriverDashboardInner() {
         </div>
       </section>
       {accepting ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Accept ride request"
-        >
+        <Modal label="Accept ride request" placement="bottom">
           <div className="card max-h-[90vh] w-full max-w-md overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
             <h2 className="text-lg font-medium">{t("driver.acceptTitle")}</h2>
             <p className="mt-2 text-sm">
@@ -282,7 +278,7 @@ function DriverDashboardInner() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

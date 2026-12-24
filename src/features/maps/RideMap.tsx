@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LocateFixed, Plus, Minus } from "lucide-react";
 import { YangonCover } from "@/shared/layout/TripLayout";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import type { LatLng } from "./directions";
 import { YANGON } from "./directions";
 import {

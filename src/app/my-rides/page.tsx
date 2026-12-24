@@ -5,33 +5,15 @@ import { useEffect, useState } from "react";
 import { YangonCover } from "@/shared/layout/TripLayout";
 import Link from "next/link";
 import { useSession } from "@/features/auth/auth-client";
-import AuthGuard from "@/features/auth/AuthGuard";
-import { Banknote, Check, CreditCard, Phone, Star } from "lucide-react";
+import { AuthGuard } from "@/features/auth/guards";
+import { Banknote, Star } from "lucide-react";
 import { apiFetch, asArray } from "@/shared/http";
-import { fmtMMK, fmtTime } from "@/shared/format";
-import {
-  rideCar,
-  rideDriverName,
-  rideDriverPhone,
-  rideEnd,
-  ridePassengers,
-  ridePlate,
-  rideStart,
-  rideTime,
-  rideTripStatus,
-  type BookingLike,
-  type RideLike,
-} from "@/features/rides/ride";
-import { useLanguage } from "@/shared/i18n/i18n";
-import { LiveTripView } from "@/features/rides/LiveTripView";
+import { rideDriverId, rideDriverName, type BookingLike, type RideLike } from "@/features/rides/ride";
+import { BookingCard, OfferCard } from "@/features/rides/TripCards";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 
 type Tab = "upcoming" | "past";
-
-function tripStatusLabel(status: string, t: (key: string) => string): string {
-  if (status === "started") return t("rides.statusStarted");
-  if (status === "arrived") return t("rides.statusArrived");
-  return t("rides.statusScheduled");
-}
 
 export default function MyRidesPage() {
   return (
@@ -94,8 +76,7 @@ function MyRidesInner() {
 
   useEffect(() => {
     for (const b of bookings) {
-      const ride = b.ride as RideLike | undefined;
-      const did = (ride?.driverId ?? ride?.driver_id ?? (ride?.driver as { id?: string } | undefined)?.id) as string | undefined;
+      const did = rideDriverId(b.ride);
       if (did) void loadDriverAvg(did);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -166,10 +147,6 @@ function MyRidesInner() {
     }
   }
 
-  function bookingRide(b: BookingLike): RideLike | null {
-    return (b.ride as RideLike | undefined) ?? null;
-  }
-
   const past = tab === "past";
   const visibleBookings = bookings.filter((b) => (b.status !== "confirmed" && b.status !== "pending") === past);
   const visibleOffers = offers.filter((r) => (r.status !== "open" && r.status !== "full") === past);
@@ -204,104 +181,19 @@ function MyRidesInner() {
                 <p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noBookings")}</p>
               </div>
             ) : (
-              visibleBookings.map((b) => {
-                const ride = bookingRide(b);
-                const did = (ride?.driverId ?? ride?.driver_id ?? (ride?.driver as { id?: string } | undefined)?.id) as
-                  | string
-                  | undefined;
-                const avg = did ? driverAvg[did] : undefined;
-                const cancellable = b.status === "confirmed";
-                const rateable = b.status === "confirmed" || b.status === "completed";
+              visibleBookings.map((booking) => {
+                const driverId = rideDriverId(booking.ride);
                 return (
-                  <article key={b.id} className="card">
-                    <p className="font-medium">{ride ? `${rideStart(ride)} → ${rideEnd(ride)}` : `Booking ${b.id.slice(0, 8)}`}</p>
-                    <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                      {ride
-                        ? `${rideDriverName(ride)} · ${rideCar(ride)} ${ridePlate(ride)} · ${fmtTime(rideTime(ride))}`
-                        : fmtTime(b.departureTime ?? b.departure_time)}
-                    </p>
-                    {avg ? (
-                      <p className="mt-1 text-sm">
-                        {t("rides.driverRating")}: <Star aria-hidden className="mr-0.5 inline h-4 w-4 fill-current" />
-                        {avg.average.toFixed(1)} {t("rides.ratingsCount", { n: avg.count })}
-                      </p>
-                    ) : null}
-                    {/* D3: the driver's phone, shown only for a confirmed /
-                      completed booking — the server drops the key
-                      otherwise. */}
-                    {ride && rideDriverPhone(ride) ? (
-                      <p className="mt-2 text-sm">
-                        {t("rides.driverPhone")}:{" "}
-                        <a href={`tel:${rideDriverPhone(ride)}`} className="font-medium underline">
-                          <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {rideDriverPhone(ride)}
-                        </a>
-                      </p>
-                    ) : null}
-                    {ride && b.status === "confirmed" ? (
-                      <p className="mt-1 text-sm">
-                        {t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(ride), t)}
-                      </p>
-                    ) : null}
-                    {/* D4: live tracking while the trip is under way. */}
-                    {ride && b.status === "confirmed" && (rideTripStatus(ride) === "started" || rideTripStatus(ride) === "arrived") ? (
-                      <LiveTripView key={ride.id} rideId={ride.id} />
-                    ) : null}
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                      <p>
-                        {t("rides.fare")}: {fmtMMK(b.fareShare ?? b.fare_share)}
-                      </p>
-                      <p>
-                        {t("rides.appFee")}: {fmtMMK(b.appFee ?? b.app_fee)}
-                      </p>
-                      <p>
-                        {t("rides.total")}: <span className="font-medium">{fmtMMK(b.totalPrice ?? b.total_price)}</span>
-                      </p>
-                      {/* Feature B — payment badge. Cash is paid to the
-                        driver in person, so the amount to hand over is
-                        shown; e-wallet was already paid from the wallet. */}
-                      {(b.paymentMethod ?? b.payment_method) === "cash" ? (
-                        <p className="col-span-2">
-                          <span className="inline-block rounded-full border border-forest/30 bg-mint-soft px-2.5 py-1 text-xs font-medium text-forest dark:border-mint/40 dark:bg-[#1E1E1E] dark:text-mint">
-                            <Banknote aria-hidden className="mr-1 inline h-3.5 w-3.5" />
-                            {t("rides.cashPay", { amount: fmtMMK(b.totalPrice ?? b.total_price) })}
-                          </span>
-                        </p>
-                      ) : (
-                        <p>
-                          <span className="inline-block rounded-full bg-mint-soft px-2.5 py-1 text-xs text-forest/70 dark:bg-[#1E1E1E] dark:text-mint/70">
-                            <CreditCard aria-hidden className="mr-1 inline h-3.5 w-3.5" />
-                            {t("rides.walletPaid")}
-                          </span>
-                        </p>
-                      )}
-                      <p>
-                        {t("rides.status")}: {b.status ?? "—"}
-                      </p>
-                      <p>
-                        {t("rides.seats")}: {b.seats ?? 1}
-                      </p>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {cancellable ? (
-                        <button type="button" className="btn-outline" onClick={() => setCancelTarget(b)}>
-                          {t("rides.cancelBooking")}
-                        </button>
-                      ) : null}
-                      {rateable ? (
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          onClick={() => {
-                            setRatingTarget(b);
-                            setRatingMsg("");
-                          }}
-                        >
-                          <Star aria-hidden className="mr-1 inline h-4 w-4 fill-current" />
-                          {t("rides.rateDriver")}
-                        </button>
-                      ) : null}
-                    </div>
-                  </article>
+                  <BookingCard
+                    key={booking.id}
+                    booking={booking}
+                    rating={driverId ? driverAvg[driverId] : undefined}
+                    onCancel={() => setCancelTarget(booking)}
+                    onRate={() => {
+                      setRatingTarget(booking);
+                      setRatingMsg("");
+                    }}
+                  />
                 );
               })
             )}
@@ -313,58 +205,13 @@ function MyRidesInner() {
                 <p className="text-sm text-forest/70 dark:text-mint/70">{t("rides.noOffers")}</p>
               </div>
             ) : (
-              visibleOffers.map((r) => (
-                <article key={r.id} className="card">
-                  <p className="font-medium">
-                    {rideStart(r)} → {rideEnd(r)}
-                  </p>
-                  <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                    {fmtTime(rideTime(r))} · {rideCar(r)} {ridePlate(r)} · {t("rides.status")}: {r.status ?? "—"}
-                  </p>
-                  {r.status === "open" || r.status === "full" ? (
-                    <p className="mt-1 text-sm">
-                      {t("rides.tripStatus")}: {tripStatusLabel(rideTripStatus(r), t)}
-                    </p>
-                  ) : null}
-                  {/* D3: passenger phones — the ?mine=1 response includes
-                    them only for the ride's own driver, confirmed
-                    bookings only. */}
-                  <p className="mt-2 text-sm">
-                    {t("rides.passengers")}:{" "}
-                    {ridePassengers(r).length
-                      ? ridePassengers(r).map((p, i) => (
-                          <span key={p.id ?? i}>
-                            {i > 0 ? ", " : ""}
-                            {p.name}
-                            {p.phone ? (
-                              <>
-                                {" "}
-                                <a href={`tel:${p.phone}`} className="underline">
-                                  <Phone aria-hidden className="mr-0.5 inline h-3.5 w-3.5" /> {p.phone}
-                                </a>
-                              </>
-                            ) : null}
-                          </span>
-                        ))
-                      : t("rides.noneYet")}
-                  </p>
-                  {r.status === "open" || r.status === "full" ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button type="button" className="btn-primary" onClick={() => completeOffer(r)}>
-                        {t("rides.completeRide")}
-                      </button>
-                      <button type="button" className="btn-outline" onClick={() => cancelOffer(r)}>
-                        {t("rides.cancelRide")}
-                      </button>
-                    </div>
-                  ) : null}
-                  {r.status === "completed" ? (
-                    <p className="mt-2 text-sm font-medium text-forest dark:text-mint">
-                      <Check aria-hidden className="mr-1 inline h-4 w-4" />
-                      {t("rides.completed")}
-                    </p>
-                  ) : null}
-                </article>
+              visibleOffers.map((ride) => (
+                <OfferCard
+                  key={ride.id}
+                  ride={ride}
+                  onComplete={() => completeOffer(ride)}
+                  onCancel={() => cancelOffer(ride)}
+                />
               ))
             )}
           </div>
@@ -381,12 +228,7 @@ function MyRidesInner() {
       </section>
 
       {cancelTarget ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("rides.cancelTitle")}
-        >
+        <Modal label={t("rides.cancelTitle")}>
           <div className="card w-full max-w-sm">
             <h2 className="text-lg font-medium">{t("rides.cancelTitle")}</h2>
             <p className="mt-2 text-sm text-forest/70 dark:text-mint/70">{t("rides.cancelBody")}</p>
@@ -405,20 +247,15 @@ function MyRidesInner() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {ratingTarget ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("rides.rateTitle")}
-        >
+        <Modal label={t("rides.rateTitle")}>
           <div className="card w-full max-w-sm">
             <h2 className="text-lg font-medium">{t("rides.rateTitle")}</h2>
             <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-              {bookingRide(ratingTarget) ? rideDriverName(bookingRide(ratingTarget)!) : "Driver"}
+              {ratingTarget.ride ? rideDriverName(ratingTarget.ride) : "Driver"}
             </p>
             <div className="mt-4 flex gap-1" role="radiogroup" aria-label="Stars">
               {[1, 2, 3, 4, 5].map((s) => (
@@ -454,7 +291,7 @@ function MyRidesInner() {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

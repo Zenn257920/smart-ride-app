@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LocateFixed, MapPin, Search } from "lucide-react";
 import { geocode, type GeocodeHit } from "./directions";
 import { YANGON_PLACES } from "./yangon-places";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import { Sheet } from "@/shared/layout/TripLayout";
 
 export function placeNamed(name: string, lang: "my" | "en" = "en"): GeocodeHit {

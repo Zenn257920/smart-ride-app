@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BellPlus } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import {
   ensurePushToken,
   isPushSupported,

@@ -20,6 +20,10 @@ actions and location updates.
 | Change cancellation or refund rules | [Cancellation](../src/features/wallet/cancellation.ts) and [ledger calculations](../src/features/wallet/ledger.ts) |
 | Change wallet top-ups | [Top-up dialog](../src/features/wallet/TopupDialog.tsx) and [payment validation](../src/features/wallet/payment-settings.ts) |
 | Change notification delivery or refresh timing | [Notifications](../src/features/notifications) |
+| Change the pickup, dropoff or time inputs | [Trip fields](../src/features/maps/LocationField.tsx) and [map selections](../src/features/maps/use-trip-locations.ts) |
+| Change passenger or driver cards on My Rides | [Trip cards](../src/features/rides/TripCards.tsx) |
+| Change the shared dialog background or placement | [Modal](../src/shared/layout/Modal.tsx) |
+| Change the theme or global styles | [Stylesheet imports and theme](../src/app/globals.css) |
 | Add translated text | [English](../src/shared/i18n/en.ts) and [Myanmar](../src/shared/i18n/my.ts) |
 
 ## Trace a direct booking
@@ -38,6 +42,8 @@ actions and location updates.
 
 ## Working conventions
 
+- Keep pages and API handlers in `src/app/`. Keep reusable UI and data mapping with their feature. For example, booking and request creation both read ride search results with [ridesFromSearch](../src/features/rides/ride.ts).
+- The [mobile app](../mobile/src/rides/) imports the matching, request pricing and Yangon place modules directly. Keep those modules platform independent.
 - Use `@/` for imports across features and relative paths within a feature. TypeScript and Vitest resolve the alias to `src/`.
 - Keep browser components away from `src/db/`, `src/server/` and feature `server/` modules. Put shared data shapes and pure calculations in client-safe modules. Type-only imports are erased at runtime.
 - Keep page guards for navigation. Check the session and role again in API handlers before reading private data or changing state.

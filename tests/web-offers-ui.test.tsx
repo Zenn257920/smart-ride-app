@@ -3,7 +3,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import DriverOffers from "../src/features/rides/DriverOffers";
-import { LanguageProvider } from "../src/shared/i18n/i18n";
+import { LanguageProvider } from "../src/shared/i18n";
 
 afterEach(() => {
   vi.unstubAllGlobals();

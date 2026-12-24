@@ -3,10 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import AuthGuard from "@/features/auth/AuthGuard";
-import RoleGuard from "@/features/auth/RoleGuard";
+import { AuthGuard, RoleGuard } from "@/features/auth/guards";
 import { apiFetch } from "@/shared/http";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 export default function DriverRegisterPage() {
   const { t } = useLanguage();

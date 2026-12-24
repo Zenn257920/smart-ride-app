@@ -1,3 +1,5 @@
+import { asArray } from "@/shared/http";
+
 // API responses use both camelCase and snake_case. Normalize them here.
 
 export interface RideLike {
@@ -94,6 +96,28 @@ export interface BookingLike {
   [key: string]: unknown;
 }
 
+/** Search results put the quoted fare and seat count alongside the ride. */
+export function ridesFromSearch(data: unknown): RideLike[] {
+  return asArray<Record<string, unknown>>(data).map((match) => {
+    const ride = (match.ride as Record<string, unknown> | undefined) ?? match;
+    return {
+      ...ride,
+      driverName: match.driverName ?? ride.driverName,
+      carModel: match.carModel ?? ride.carModel,
+      carPlate: match.carPlate ?? ride.carPlate,
+      seatsAvailable: match.seatsAvailable ?? ride.seatsAvailable,
+      departureTime: match.departureTime ?? ride.departureTime,
+      matchScore: match.matchScore,
+      matchPercentage: match.matchPercentage,
+      fareShare: match.fareShare,
+      appFee: match.appCommissionPerPassenger,
+      totalPrice: match.discountedPrice,
+      savings: match.savings,
+      distanceKm: match.passengerDistanceKm ?? ride.distanceKm,
+    } as RideLike;
+  });
+}
+
 export function rideStart(r: RideLike): string {
   return r.startLabel ?? r.start_label ?? "—";
 }
@@ -114,6 +138,9 @@ export function rideEndLng(r: RideLike): number | undefined {
 }
 export function rideTime(r: RideLike): string | undefined {
   return r.departureTime ?? r.departure_time;
+}
+export function rideDriverId(ride?: RideLike): string | undefined {
+  return ride?.driverId ?? ride?.driver_id ?? ride?.driver?.id;
 }
 export function rideDriverName(r: RideLike): string {
   return r.driverName ?? r.driver_name ?? r.driver?.name ?? "Driver";

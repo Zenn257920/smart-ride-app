@@ -8,21 +8,20 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/features/auth/auth-client";
-import AuthGuard from "@/features/auth/AuthGuard";
-import RoleGuard from "@/features/auth/RoleGuard";
+import { AuthGuard, RoleGuard } from "@/features/auth/guards";
 import BookingModal from "@/features/rides/BookingModal";
 import RequestReceipt from "@/features/ride-requests/RequestReceipt";
-import LocationField from "@/features/maps/LocationField";
+import { TripFields } from "@/features/maps/LocationField";
 import PricePreview from "@/features/rides/PricePreview";
 import { RefreshCw } from "lucide-react";
 import { buildRequestReceipt, type RequestReceiptData } from "@/features/ride-requests/receipt";
 import { TripBanner, YangonCover } from "@/shared/layout/TripLayout";
 import { readTripDraft } from "@/features/rides/trip-draft";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import { apiFetch, asArray } from "@/shared/http";
-import { fmtMMK, fmtTime, localInputValue } from "@/shared/format";
-import { YANGON } from "@/features/maps/directions";
-import type { RideLike } from "@/features/rides/ride";
+import { fmtMMK, fmtTime, nextHourInputValue } from "@/shared/format";
+import { tripQuery } from "@/features/maps/directions";
+import { ridesFromSearch, type RideLike } from "@/features/rides/ride";
 import type { RideRequestLike } from "@/features/ride-requests/request";
 import { useTripLocations } from "@/features/maps/use-trip-locations";
 import { isFutureDeparture } from "@/features/rides/settlement";
@@ -65,13 +64,11 @@ function RideRequestsInner() {
   const [receipt, setReceipt] = useState<RequestReceiptData | null>(null);
 
   // Create form
-  const {
-    start, end, startLabel, endLabel, startField, endField, resolveLocations,
-    clearLocations,
-  } = useTripLocations();
-  const { onSelect: selectStart } = startField;
-  const { onSelect: selectEnd } = endField;
-  const [departureTime, setDepartureTime] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
+  const trip = useTripLocations();
+  const { start, end, startLabel, endLabel, resolveLocations, clearLocations } = trip;
+  const { onSelect: selectStart } = trip.startField;
+  const { onSelect: selectEnd } = trip.endField;
+  const [departureTime, setDepartureTime] = useState(nextHourInputValue);
   const [balance, setBalance] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -84,12 +81,12 @@ function RideRequestsInner() {
   const [bookingOffer, setBookingOffer] = useState<RideLike | null>(null);
 
   useEffect(() => {
-    const trip = readTripDraft("request");
-    if (!trip) return;
+    const draft = readTripDraft("request");
+    if (!draft) return;
     setTab("create");
-    selectStart(trip.start);
-    selectEnd(trip.end);
-    if (trip.departure) setDepartureTime(trip.departure);
+    selectStart(draft.start);
+    selectEnd(draft.end);
+    if (draft.departure) setDepartureTime(draft.departure);
     sessionStorage.removeItem("sr-request");
   }, [selectStart, selectEnd]);
 
@@ -147,33 +144,9 @@ function RideRequestsInner() {
     if (!force) {
       setCheckingOffers(true);
       try {
-        const q = new URLSearchParams({
-          startLat: String(locations.start.lat),
-          startLng: String(locations.start.lng),
-          endLat: String(locations.end.lat),
-          endLng: String(locations.end.lng),
-          departureTime: new Date(departureTime).toISOString(),
-        });
+        const q = tripQuery(locations.start, locations.end, new Date(departureTime));
         const data = await apiFetch<unknown>(`/api/rides/search?${q.toString()}`);
-        const raw = asArray<Record<string, unknown>>(data);
-        const offers = raw.map((m) => {
-          const ride = (m.ride as Record<string, unknown> | undefined) ?? m;
-          return {
-            ...ride,
-            driverName: m.driverName ?? ride.driverName,
-            carModel: m.carModel ?? ride.carModel,
-            carPlate: m.carPlate ?? ride.carPlate,
-            seatsAvailable: m.seatsAvailable ?? ride.seatsAvailable,
-            departureTime: m.departureTime ?? ride.departureTime,
-            matchScore: m.matchScore,
-            matchPercentage: m.matchPercentage,
-            fareShare: m.fareShare,
-            appFee: m.appCommissionPerPassenger,
-            totalPrice: m.discountedPrice,
-            savings: m.savings,
-            distanceKm: m.passengerDistanceKm ?? ride.distanceKm,
-          } as RideLike;
-        });
+        const offers = ridesFromSearch(data);
         if (offers.length > 0) {
           setExistingOffers(offers);
           setCheckingOffers(false);
@@ -259,26 +232,10 @@ function RideRequestsInner() {
     }
   }
 
-  const markers = [
-    ...(start ? [{ lat: start.lat, lng: start.lng, label: `Start: ${startLabel}`, color: "green" as const }] : []),
-    ...(end ? [{ lat: end.lat, lng: end.lng, label: `End: ${endLabel}`, color: "dark" as const }] : []),
-  ];
-
   return (
     <div className="sr-workspace">
       {tab === "create" ? (
-        <RideMap
-          center={start ?? YANGON}
-          markers={markers}
-          onPick={(lat, lng) => {
-            if (!start) {
-              startField.onSelect({ lat, lng, label: t("req.pickedOnMap") });
-            } else if (!end) {
-              endField.onSelect({ lat, lng, label: t("req.pickedOnMap") });
-            }
-          }}
-          planner
-        />
+        <RideMap {...trip.mapProps(t("req.pickedOnMap"))} planner />
       ) : (
         <YangonCover />
       )}
@@ -310,30 +267,12 @@ function RideRequestsInner() {
           {tab === "create" ? (
             <form onSubmit={createRequest} className="mt-5 space-y-4">
               <div className="space-y-4">
-                <LocationField
-                  id="reqStartLocation"
-                  label={t("find.from")}
-                  {...startField}
+                <TripFields
+                  mode="request"
+                  locations={trip}
+                  departureTime={departureTime}
+                  onDepartureChange={setDepartureTime}
                 />
-                <LocationField
-                  id="reqEndLocation"
-                  label={t("find.to")}
-                  {...endField}
-                />
-                <div>
-                  <label htmlFor="reqDepartureTime" className="label">
-                    {t("find.departure")}
-                  </label>
-                  <input
-                    id="reqDepartureTime"
-                    className="input"
-                    type="datetime-local"
-                    min={localInputValue(new Date())}
-                    value={departureTime}
-                    onChange={(e) => setDepartureTime(e.target.value)}
-                    required
-                  />
-                </div>
                 <p className="rounded-[12px] bg-mint-soft px-3 py-2 text-sm dark:bg-[#1E1E1E]">
                   {t("req.prepayment", { balance: balance != null ? fmtMMK(balance) : "—" })}
                 </p>
@@ -397,7 +336,7 @@ function RideRequestsInner() {
                     const isMine = (req.passengerId ?? req.passenger_id) === myId;
                     const joined = (req.passengers ?? []).some((p) => (p.passengerId ?? p.passenger_id ?? p.id) === myId);
                     return (
-                      <RequestCard key={req.id} request={req} badge={req.status ?? "open"} showPrepayment>
+                      <RequestCard key={req.id} request={req} badge={req.status ?? "open"} variant="request">
                         <div className="mt-4 flex flex-wrap gap-2">
                           {!isMine && !joined && req.status === "open" ? (
                             <button

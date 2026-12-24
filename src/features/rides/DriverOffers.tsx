@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CarFront, RefreshCw } from "lucide-react";
 import { fmtMMK, fmtTime } from "@/shared/format";
 import { apiFetch } from "@/shared/http";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import type { RideLike } from "./ride";
 
 type Offer = RideLike & {

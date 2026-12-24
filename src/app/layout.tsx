@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
-import "./sharedride.css";
 import Nav from "@/shared/layout/Nav";
 import AdminShell from "@/features/admin/AdminShell";
 import BottomNav from "@/shared/layout/BottomNav";
 import Footer from "@/shared/layout/Footer";
 import ServiceWorkerRegister from "@/shared/layout/ServiceWorkerRegister";
-import { LanguageProvider } from "@/shared/i18n/i18n";
+import { LanguageProvider } from "@/shared/i18n";
 
 export const viewport = { themeColor: "#09694b" };
 

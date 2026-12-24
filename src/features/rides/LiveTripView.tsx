@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { Check } from "lucide-react";
 import { apiFetch } from "@/shared/http";
 import { fmtTime } from "@/shared/format";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 const RideMap = dynamic(() => import("@/features/maps/RideMap"), {
   ssr: false,

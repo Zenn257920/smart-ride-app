@@ -21,13 +21,6 @@ export function fmtTime(v: string | Date | null | undefined): string {
   });
 }
 
-export function fmtDate(v: string | Date | null | undefined): string {
-  if (!v) return "—";
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return String(v);
-  return d.toLocaleDateString("en-GB", { timeZone: "Asia/Yangon", day: "numeric", month: "short", year: "numeric" });
-}
-
 /** Local datetime-local value (Asia/Yangon) for prefilling inputs. */
 export function localInputValue(d = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -41,4 +34,8 @@ export function localInputValue(d = new Date()): string {
   }).formatToParts(d);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+export function nextHourInputValue(): string {
+  return localInputValue(new Date(Date.now() + 3_600_000));
 }

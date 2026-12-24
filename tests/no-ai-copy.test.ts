@@ -58,8 +58,10 @@ describe("no AI copy in user-facing strings", () => {
   test("honest replacement wording is present (guards against a vacuous pass)", () => {
     const planner = readFileSync("src/features/rides/BookRide.tsx", "utf8");
     expect(planner).toContain('t("find.title")');
-    expect(planner).toContain("departureTime:");
-    expect(planner).toContain("startLat:");
+    expect(planner).toContain("tripQuery(start, end, departureTime");
+    const directions = readFileSync("src/features/maps/directions.ts", "utf8");
+    expect(directions).toContain("departureTime:");
+    expect(directions).toContain("startLat:");
     const layout = readFileSync("src/app/layout.tsx", "utf8");
     expect(layout).toContain("လမ်းကြောင်းနဲ့ အချိန်တူ ခရီးသည်တွေနဲ့ ချိတ်ဆက်ပေးတဲ့ Carpooling");
     const footer = readFileSync("src/shared/layout/Footer.tsx", "utf8");

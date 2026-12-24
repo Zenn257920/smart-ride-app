@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "@/features/auth/auth-client";
 import { apiFetch } from "@/shared/http";
 import { normalizePhone } from "@/features/auth/phone";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 function looksLikePhone(id: string): boolean {
   const t = id.trim();

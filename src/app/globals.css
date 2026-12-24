@@ -1,4 +1,13 @@
 @import "tailwindcss";
+@import "./styles/components.css";
+@import "./styles/fonts.css";
+@import "./styles/base.css";
+@import "./styles/navigation.css";
+@import "./styles/map.css";
+@import "./styles/planner.css";
+@import "./styles/pages.css";
+@import "./styles/responsive.css";
+
 @source not "../../mobile";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -11,82 +20,4 @@
   --color-mint-soft: #edf6ef;
   --color-mint-deep: #a9dfbd;
   --font-sans: Mi, Myanmar, system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-
-html,
-body {
-  overflow-x: clip;
-}
-
-body {
-  background-color: #ffffff;
-  color: #17241f;
-  font-family: var(--font-sans);
-}
-
-html[data-theme="dark"] body {
-  background-color: #0A0A0A;
-  color: #c5edcb;
-}
-
-::selection {
-  background: #c5edcb;
-  color: #1e4927;
-}
-
-@layer components {
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
-  }
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-forest text-white hover:bg-forest-deep dark:bg-mint dark:text-forest dark:hover:bg-mint-deep;
-  }
-  .btn-mint {
-    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-mint text-forest hover:bg-mint-deep;
-  }
-  .btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed border border-forest/30 text-forest hover:bg-mint-soft dark:border-mint/40 dark:text-mint dark:hover:bg-[#232323];
-  }
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-forest hover:bg-mint-soft dark:text-mint dark:hover:bg-[#232323];
-  }
-  .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-[12px] px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-red-700 text-white hover:bg-red-800;
-  }
-  .card {
-    @apply rounded-[20px] bg-white p-5 shadow-[0_3px_14px_#1f34250a] border border-[#e4e8e4] dark:border-transparent dark:bg-[#141414] dark:shadow-none dark:ring-1 dark:ring-mint/10 min-w-0;
-  }
-  .input {
-    @apply w-full rounded-[12px] border border-forest/20 bg-white px-4 py-3.5 text-sm text-forest placeholder:text-forest/40 outline-none focus:border-forest focus:ring-2 focus:ring-mint dark:border-mint/25 dark:bg-[#1E1E1E] dark:text-mint dark:placeholder:text-mint/40 min-w-0;
-  }
-  .label {
-    @apply mb-1.5 block text-sm font-medium text-forest dark:text-mint;
-  }
-  .badge {
-    @apply inline-flex items-center gap-1 rounded-full bg-mint px-3 py-1 text-xs font-medium text-forest;
-  }
-  .badge-dark {
-    @apply inline-flex items-center gap-1 rounded-full bg-forest px-3 py-1 text-xs font-medium text-mint;
-  }
-  .section-title {
-    @apply text-2xl font-medium leading-tight text-forest dark:text-mint sm:text-3xl;
-  }
-  .section-sub {
-    @apply mt-2 text-sm leading-relaxed text-forest/70 dark:text-mint/70 sm:text-base;
-  }
-  .page-wrap {
-    @apply mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-12 md:pt-10;
-  }
-  .page-title {
-    @apply text-3xl font-bold tracking-tight dark:text-mint;
-  }
-}
-
-/* Leaflet tweaks: keep the map inside rounded cards */
-.leaflet-container {
-  font-family: var(--font-sans);
-  z-index: 0;
-}
-.leaflet-control-attribution {
-  font-size: 10px;
 }

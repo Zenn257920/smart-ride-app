@@ -7,6 +7,7 @@ import { DepartureSheet, MaxFareSheet, SeatsSheet } from "./SearchOptions";
 import RideCard from "./RideCard";
 import BookingModal from "./BookingModal";
 import DriverOffers from "./DriverOffers";
+import { RequestCard } from "@/features/ride-requests/RequestCard";
 import RequestReceipt from "@/features/ride-requests/RequestReceipt";
 import {
   ArrowLeft,
@@ -26,16 +27,18 @@ import PlacePicker, { placeNamed } from "@/features/maps/PlacePicker";
 import { Sheet, TripBanner, YangonCover } from "@/shared/layout/TripLayout";
 import PricePreview from "./PricePreview";
 import { buildRequestReceipt, type RequestReceiptData } from "@/features/ride-requests/receipt";
-import { useLanguage } from "@/shared/i18n/i18n";
-import { apiFetch, asArray } from "@/shared/http";
+import { useLanguage } from "@/shared/i18n";
+import { apiFetch } from "@/shared/http";
 import {
   fetchRoute,
+  tripQuery,
   geocode,
   type RouteResult,
   type GeocodeHit,
 } from "@/features/maps/directions";
 import { fmtMMK, fmtTime } from "@/shared/format";
 import {
+  ridesFromSearch,
   rideEndLat,
   rideEndLng,
   rideRoute,
@@ -233,43 +236,13 @@ export default function BookRide({ guest = false, pending = false }: { guest?: b
     }
     setSearched(true);
     try {
-      const q = new URLSearchParams({
-        startLat: String(start.lat),
-        startLng: String(start.lng),
-        endLat: String(end.lat),
-        endLng: String(end.lng),
-        departureTime: departureTime ? new Date(departureTime).toISOString() : new Date().toISOString(),
-      });
+      const q = tripQuery(start, end, departureTime ? new Date(departureTime) : new Date());
       const data = await apiFetch<unknown>(`/api/rides/search?${q.toString()}`);
       const o = data as { requestMatches?: unknown };
       // requestMatches is a top-level array on the search response
       // (asArray would pick `matches` first, so read it directly).
       setRequestMatches(Array.isArray(o.requestMatches) ? (o.requestMatches as RideRequestLike[]) : []);
-      // Search returns { matches: [{ ride, driverName, carModel, carPlate,
-      // seatsAvailable, departureTime, matchScore, fareShare,
-      // appCommissionPerPassenger, discountedPrice, savings, ... }] } —
-      // flatten each match onto its ride row for RideCard.
-      const raw = asArray<Record<string, unknown>>(data);
-      setResults(
-        raw.map((m) => {
-          const ride = (m.ride as Record<string, unknown> | undefined) ?? m;
-          return {
-            ...ride,
-            driverName: m.driverName ?? ride.driverName,
-            carModel: m.carModel ?? ride.carModel,
-            carPlate: m.carPlate ?? ride.carPlate,
-            seatsAvailable: m.seatsAvailable ?? ride.seatsAvailable,
-            departureTime: m.departureTime ?? ride.departureTime,
-            matchScore: m.matchScore,
-            matchPercentage: m.matchPercentage,
-            fareShare: m.fareShare,
-            appFee: m.appCommissionPerPassenger,
-            totalPrice: m.discountedPrice,
-            savings: m.savings,
-            distanceKm: m.passengerDistanceKm ?? ride.distanceKm,
-          } as RideLike;
-        }),
-      );
+      setResults(ridesFromSearch(data));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("find.searchFail"));
       setResults([]);
@@ -483,26 +456,16 @@ export default function BookRide({ guest = false, pending = false }: { guest?: b
                     <p className="mb-3 text-sm text-forest/60 dark:text-mint/60">{t("find.similarRequestsSub")}</p>
                     <div className="grid grid-cols-1 gap-4">
                       {requestMatches.map((req) => (
-                        <article key={req.id} className="card">
-                          <div className="flex items-start justify-between gap-3">
-                            <p className="min-w-0 font-medium">
-                              {req.startLabel ?? req.start_label} → {req.endLabel ?? req.end_label}
-                            </p>
-                            <span className="badge shrink-0">
-                              {(req.matchScore ?? req.matchPercentage) != null
-                                ? t("find.match", { n: req.matchScore ?? req.matchPercentage ?? 0 })
-                                : ""}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
-                            {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"}{" "}
-                            · {t("find.riders", { n: (req.passengers ?? []).length || req.memberCount || 1 })}
-                            {req.seatsLeft != null ? ` · ${t("card.seatsLeft", { n: req.seatsLeft })}` : ""}
-                          </p>
-                          <p className="mt-2 text-sm">
-                            {t("find.estimated")}:{" "}
-                            <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>
-                          </p>
+                        <RequestCard
+                          key={req.id}
+                          request={req}
+                          variant="search"
+                          badge={
+                            (req.matchScore ?? req.matchPercentage) != null
+                              ? t("find.match", { n: req.matchScore ?? req.matchPercentage ?? 0 })
+                              : ""
+                          }
+                        >
                           <div className="mt-4">
                             <button
                               type="button"
@@ -513,7 +476,7 @@ export default function BookRide({ guest = false, pending = false }: { guest?: b
                               {joiningReqId === req.id ? t("find.joining") : t("find.join")}
                             </button>
                           </div>
-                        </article>
+                        </RequestCard>
                       ))}
                     </div>
                   </div>

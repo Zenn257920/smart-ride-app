@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { geocode, type GeocodeHit, type LatLng } from "./directions";
+import { geocode, YANGON, type GeocodeHit, type LatLng } from "./directions";
 import { resolveTypedLocation } from "./geocode-fallback";
 
 function useLocationInput() {
@@ -58,7 +58,25 @@ export function useTripLocations() {
     dropoff.field.onChange("");
   }
 
+  function mapProps(pickedLabel: string) {
+    const start = pickup.coords;
+    const end = dropoff.coords;
+    return {
+      center: start ?? YANGON,
+      markers: [
+        ...(start ? [{ ...start, label: "Start: " + pickup.field.value, color: "green" as const }] : []),
+        ...(end ? [{ ...end, label: "End: " + dropoff.field.value, color: "dark" as const }] : []),
+      ],
+      onPick(lat: number, lng: number) {
+        const point = { lat, lng, label: pickedLabel };
+        if (!start) pickup.field.onSelect(point);
+        else if (!end) dropoff.field.onSelect(point);
+      },
+    };
+  }
+
   return {
+    mapProps,
     start: pickup.coords,
     end: dropoff.coords,
     startLabel: pickup.field.value,

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { routeMatcher } from "@/features/matching/route-matcher";
 import { fmtMMK } from "@/shared/format";
 import type { LatLng } from "@/features/maps/directions";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 interface PricePreviewProps {
   start?: LatLng | null;

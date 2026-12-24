@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rideDriverId, ridesFromSearch } from "@/features/rides/ride";
 import { priceDriverOffers } from "../src/features/rides/driver-offers";
 
 const ride = {
@@ -45,5 +46,34 @@ describe("driver offers on the passenger website", () => {
     expect(priceDriverOffers([ride], [booking], booking.passengerId)).toEqual([]);
     expect(priceDriverOffers([ride], [{ ...booking, seats: 4 }], "viewer")).toEqual([]);
     expect(priceDriverOffers([{ ...ride, seatsAvailable: 0 }], [], "viewer")).toEqual([]);
+  });
+});
+
+describe("ride search results", () => {
+  it("uses the passenger quote and keeps the ride details when a field is missing", () => {
+    const results = ridesFromSearch({
+      requestMatches: [{ id: "a-request" }],
+      matches: [{
+        ride: { ...ride, carModel: "Sedan", distanceKm: 8 },
+        driverName: "May", seatsAvailable: 0, passengerDistanceKm: 5,
+        fareShare: 6000, appCommissionPerPassenger: 300, discountedPrice: 6300,
+      }],
+    });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      id: ride.id, carModel: "Sedan", driverName: "May", seatsAvailable: 0,
+      fareShare: 6000, appFee: 300, totalPrice: 6300, distanceKm: 5,
+    });
+    expect(rideDriverId(results[0])).toBe(ride.driverId);
+  });
+
+  it("accepts flat matches and both driver ID formats used by bookings", () => {
+    const [result] = ridesFromSearch([{ id: "flat", driver_id: "d", discountedPrice: 4200 }]);
+    expect(result).toMatchObject({ id: "flat", totalPrice: 4200 });
+    expect(rideDriverId(result)).toBe("d");
+    expect(rideDriverId({ id: "nested", driver: { id: "d" } })).toBe("d");
+    expect(rideDriverId(undefined)).toBeUndefined();
+    expect(ridesFromSearch({ requestMatches: [{}] })).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import { fmtMMK, fmtTime } from "@/shared/format";
 import type { RideRequestLike } from "./request";
 
@@ -8,12 +8,14 @@ interface RequestCardProps {
   request: RideRequestLike;
   badge: React.ReactNode;
   children: React.ReactNode;
-  showPrepayment?: boolean;
+  variant?: "offer" | "request" | "search";
 }
 
-export function RequestCard({ request: req, badge, children, showPrepayment }: RequestCardProps) {
+export function RequestCard({ request: req, badge, children, variant = "offer" }: RequestCardProps) {
   const { t } = useLanguage();
-  const riders = req.passengers?.length || (showPrepayment ? req.passengerCount : undefined) || 1;
+  const search = variant === "search";
+  const fallbackCount = search ? req.memberCount : variant === "request" ? req.passengerCount : undefined;
+  const riders = req.passengers?.length || fallbackCount || 1;
 
   return (
     <article className="card">
@@ -25,11 +27,12 @@ export function RequestCard({ request: req, badge, children, showPrepayment }: R
       </div>
       <p className="mt-1 text-sm text-forest/70 dark:text-mint/70">
         {fmtTime(req.departureTime ?? req.departure_time)} · {req.passengerName ?? req.passenger_name ?? "Passenger"} ·{" "}
-        {t("req.riders", { n: riders })}
+        {t(search ? "find.riders" : "req.riders", { n: riders })}
+        {search && req.seatsLeft != null ? ` · ${t("card.seatsLeft", { n: req.seatsLeft })}` : ""}
       </p>
       <p className="mt-2 text-sm">
-        {t("req.estimated")}: <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>
-        {showPrepayment && (req.prepaidAmount ?? req.prepaid_amount)
+        {t(search ? "find.estimated" : "req.estimated")}: <span className="font-medium">{fmtMMK(req.estimatedPrice ?? req.estimated_price)}</span>
+        {variant === "request" && (req.prepaidAmount ?? req.prepaid_amount)
           ? ` · ${t("req.prepaid", { amount: fmtMMK(req.prepaidAmount ?? req.prepaid_amount) })}`
           : ""}
       </p>

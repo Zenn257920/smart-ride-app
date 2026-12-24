@@ -275,7 +275,7 @@ export const notifications = pgTable("notifications", {
 // sendPushToUser (src/features/notifications/server/push.ts) deletes tokens FCM rejects.
 // The table is created by `drizzle-kit push` — it is NOT in the live
 // DB yet; apply it when this code is deployed (see
-// FIREBASE_PUSH_SETUP.md). Until the table exists, POST /api/push/token
+// docs/firebase-push.md). Until the table exists, POST /api/push/token
 // 500s and the enable button shows its error state; in-app
 // notifications are unaffected.
 // ---------------------------------------------------------------------------

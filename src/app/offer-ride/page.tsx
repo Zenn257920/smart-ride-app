@@ -5,16 +5,16 @@ import dynamic from "next/dynamic";
 import { TripBanner } from "@/shared/layout/TripLayout";
 import Link from "next/link";
 import { useSession } from "@/features/auth/auth-client";
-import AuthGuard from "@/features/auth/AuthGuard";
-import RoleGuard from "@/features/auth/RoleGuard";
-import LocationField from "@/features/maps/LocationField";
+import { AuthGuard, RoleGuard } from "@/features/auth/guards";
+import { TripFields } from "@/features/maps/LocationField";
 import PricePreview from "@/features/rides/PricePreview";
 import RideCard from "@/features/rides/RideCard";
 import { CircleCheck } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 import { apiFetch, asArray } from "@/shared/http";
-import { fetchRoute, YANGON } from "@/features/maps/directions";
-import { localInputValue } from "@/shared/format";
+import { fetchRoute, tripQuery } from "@/features/maps/directions";
+import { nextHourInputValue } from "@/shared/format";
 import type { RideLike } from "@/features/rides/ride";
 import type { RideRequestLike } from "@/features/ride-requests/request";
 import { useTripLocations } from "@/features/maps/use-trip-locations";
@@ -42,10 +42,9 @@ function OfferRideInner() {
   const { t } = useLanguage();
   const [driverChecked, setDriverChecked] = useState(false);
   const [isDriver, setIsDriver] = useState(false);
-  const {
-    start, end, startLabel, endLabel, startField, endField, resolveLocations,
-  } = useTripLocations();
-  const [departureTime, setDepartureTime] = useState(() => localInputValue(new Date(Date.now() + 60 * 60 * 1000)));
+  const trip = useTripLocations();
+  const { start, end, startLabel, endLabel, resolveLocations } = trip;
+  const [departureTime, setDepartureTime] = useState(nextHourInputValue);
   const [carModel, setCarModel] = useState("");
   const [carPlate, setCarPlate] = useState("");
   const [seats, setSeats] = useState(3);
@@ -75,13 +74,7 @@ function OfferRideInner() {
     }
     const t = setTimeout(async () => {
       try {
-        const q = new URLSearchParams({
-          startLat: String(start.lat),
-          startLng: String(start.lng),
-          endLat: String(end.lat),
-          endLng: String(end.lng),
-          departureTime: dep.toISOString(),
-        });
+        const q = tripQuery(start, end, dep);
         const data = await apiFetch<unknown>(`/api/ride-requests?${q.toString()}`);
         setMatchingRequests(asArray<RideRequestLike>(data));
       } catch {
@@ -191,26 +184,9 @@ function OfferRideInner() {
     }
   }
 
-  const markers = [
-    ...(start ? [{ lat: start.lat, lng: start.lng, label: `Start: ${startLabel}`, color: "green" as const }] : []),
-    ...(end ? [{ lat: end.lat, lng: end.lng, label: `End: ${endLabel}`, color: "dark" as const }] : []),
-  ];
-
   return (
     <div className="sr-workspace">
-      <RideMap
-        center={start ?? YANGON}
-        markers={markers}
-        routeCoordinates={routeCoords}
-        onPick={(lat, lng) => {
-          if (!start) {
-            startField.onSelect({ lat, lng, label: t("offer.pickedOnMap") });
-          } else if (!end) {
-            endField.onSelect({ lat, lng, label: t("offer.pickedOnMap") });
-          }
-        }}
-        planner
-      />
+      <RideMap {...trip.mapProps(t("offer.pickedOnMap"))} routeCoordinates={routeCoords} planner />
       <section className="sr-panel sr-forms">
         <TripBanner title={t("offer.title")} />
         <div className="sr-body">
@@ -226,30 +202,12 @@ function OfferRideInner() {
 
           <form onSubmit={submit} className="space-y-3">
             <div className="space-y-3">
-              <LocationField
-                id="startLocation"
-                label={t("find.from")}
-                {...startField}
+              <TripFields
+                mode="offer"
+                locations={trip}
+                departureTime={departureTime}
+                onDepartureChange={setDepartureTime}
               />
-              <LocationField
-                id="endLocation"
-                label={t("find.to")}
-                {...endField}
-              />
-              <div>
-                <label htmlFor="departureTime" className="label">
-                  {t("find.departure")}
-                </label>
-                <input
-                  id="departureTime"
-                  className="input"
-                  type="datetime-local"
-                  min={localInputValue(new Date())}
-                  value={departureTime}
-                  onChange={(e) => setDepartureTime(e.target.value)}
-                  required
-                />
-              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="carModel" className="label">
@@ -317,12 +275,7 @@ function OfferRideInner() {
           </form>
 
           {success ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-forest/60 p-4"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Ride offered"
-            >
+            <Modal label="Ride offered">
               <div className="card w-full max-w-sm text-center">
                 <CircleCheck aria-hidden className="mx-auto h-10 w-10 text-forest dark:text-mint" />
                 <h2 className="mt-2 text-lg font-medium">{t("offer.successTitle")}</h2>
@@ -331,7 +284,7 @@ function OfferRideInner() {
                   {t("offer.done")}
                 </button>
               </div>
-            </div>
+            </Modal>
           ) : null}
 
           {/* Unified matching: open requests on this route — accept one

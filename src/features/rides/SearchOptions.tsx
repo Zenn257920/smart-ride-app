@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Sheet } from "@/shared/layout/TripLayout";
-import { useLanguage } from "@/shared/i18n/i18n";
-import { localInputValue } from "@/shared/format";
+import { useLanguage } from "@/shared/i18n";
+import { localInputValue, nextHourInputValue } from "@/shared/format";
 
 interface OptionProps<T> {
   value: T;
@@ -14,7 +14,7 @@ interface OptionProps<T> {
 
 export function DepartureSheet({ value, onChange, close }: OptionProps<string>) {
   const { t } = useLanguage();
-  const [schedule, setSchedule] = useState(() => value || localInputValue(new Date(Date.now() + 3_600_000)));
+  const [schedule, setSchedule] = useState(() => value || nextHourInputValue());
 
   return (
     <Sheet title={t("find.departure")} close={close}>

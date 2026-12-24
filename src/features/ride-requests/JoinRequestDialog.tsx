@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 import { fmtMMK } from "@/shared/format";
 import { apiFetch } from "@/shared/http";
 import LocationField from "@/features/maps/LocationField";
@@ -51,12 +52,7 @@ export function JoinRequestDialog({ request, onClose, onJoined }: JoinRequestDia
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("req.joinTitle")}
-    >
+    <Modal label={t("req.joinTitle")} placement="bottom">
       <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-medium">{t("req.joinTitle")}</h2>
@@ -111,6 +107,6 @@ export function JoinRequestDialog({ request, onClose, onJoined }: JoinRequestDia
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

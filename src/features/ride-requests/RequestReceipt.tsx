@@ -3,7 +3,8 @@
 import { fmtMMK, fmtTime } from "@/shared/format";
 import { X } from "lucide-react";
 import type { RequestReceiptData } from "./receipt";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 
 interface RequestReceiptProps {
   receipt: RequestReceiptData;
@@ -34,12 +35,7 @@ export default function RequestReceipt({
       ? t("receipt.joinedTitle")
       : t("receipt.createdTitle");
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
+    <Modal label={title} placement="bottom">
       <div className="card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-b-none p-6 sm:rounded-b-[20px]">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-medium">{title}</h2>
@@ -110,6 +106,6 @@ export default function RequestReceipt({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

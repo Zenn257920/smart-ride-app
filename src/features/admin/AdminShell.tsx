@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "@/features/auth/auth-client";
 import ThemeToggle from "@/shared/layout/ThemeToggle";
 import NotificationsBell from "@/features/notifications/NotificationsBell";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 export default function AdminShell() {
   const { t } = useLanguage();

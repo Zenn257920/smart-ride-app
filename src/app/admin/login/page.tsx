@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn, signOut, useSession } from "@/features/auth/auth-client";
 import { apiFetch } from "@/shared/http";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 // Keep all authentication failures indistinguishable on the admin sign-in form.
 async function isAdminSession() {

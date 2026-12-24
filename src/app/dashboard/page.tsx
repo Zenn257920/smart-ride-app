@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/features/auth/auth-client";
-import AuthGuard from "@/features/auth/AuthGuard";
+import { AuthGuard } from "@/features/auth/guards";
 import { apiFetch, asArray } from "@/shared/http";
 import { fmtMMK, fmtTime } from "@/shared/format";
 import {
@@ -18,7 +18,7 @@ import {
   type RideLike,
 } from "@/features/rides/ride";
 import { Car, IdCard, Search, Ticket, Users, Wallet, type LucideIcon } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import { UpcomingBookingCard, UpcomingOfferCard } from "@/features/rides/UpcomingRides";
 
 interface BalanceRes {

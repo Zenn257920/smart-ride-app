@@ -7,10 +7,18 @@ export interface LatLng {
   lng: number;
 }
 
-export interface GeocodeHit {
+export interface GeocodeHit extends LatLng {
   label: string;
-  lat: number;
-  lng: number;
+}
+
+export function tripQuery(start: LatLng, end: LatLng, departure: Date): URLSearchParams {
+  return new URLSearchParams({
+    startLat: String(start.lat),
+    startLng: String(start.lng),
+    endLat: String(end.lat),
+    endLng: String(end.lng),
+    departureTime: departure.toISOString(),
+  });
 }
 
 export async function geocode(q: string): Promise<GeocodeHit[]> {

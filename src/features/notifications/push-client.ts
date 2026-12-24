@@ -8,7 +8,7 @@
  * the same account on two phones has two tokens.
  *
  * The firebaseConfig below is the PUBLIC web config from
- * FIREBASE_PUSH_SETUP.md (project smart-ride-91736). It is safe to
+ * docs/firebase-push.md (project smart-ride-91736). It is safe to
  * embed in client code by design — it only identifies the project.
  * The VAPID public key is likewise public. Neither is a secret.
  *

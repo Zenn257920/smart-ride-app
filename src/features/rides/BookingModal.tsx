@@ -16,7 +16,8 @@ import {
 } from "./ride";
 import type { LatLng } from "@/features/maps/directions";
 import { Banknote, CreditCard, X } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
+import { Modal } from "@/shared/layout/Modal";
 
 interface BookingModalProps {
   ride: RideLike;
@@ -91,7 +92,7 @@ export default function BookingModal({ ride, balance, initialSeats = 1, pickup, 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={t("book.title")}>
+    <Modal label={t("book.title")} placement="bottom">
       <div className="card w-full max-w-md rounded-b-none p-6 sm:rounded-b-[20px]">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-medium text-forest dark:text-mint">{t("book.title")}</h2>
@@ -184,6 +185,6 @@ export default function BookingModal({ ride, balance, initialSeats = 1, pickup, 
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

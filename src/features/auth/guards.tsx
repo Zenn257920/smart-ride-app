@@ -5,6 +5,26 @@ import { useRouter } from "next/navigation";
 import { useSession } from "./auth-client";
 import type { UserRole } from "./roles";
 
+/** Client-side auth guard: redirects to /login when unauthenticated.
+ *  Shows a loading state and never flashes protected content. */
+export function AuthGuard({ children }: { children: React.ReactNode }) {
+  const { data: session, isPending } = useSession();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isPending && !session?.user) router.replace("/login");
+  }, [isPending, session, router]);
+
+  if (isPending || !session?.user) {
+    return (
+      <div className="page-wrap flex min-h-[50vh] items-center justify-center">
+        <p className="text-sm text-forest/60 dark:text-mint/60">Loading…</p>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
 interface RoleGuardProps {
   /** Roles allowed on this page. */
   allow: UserRole[];
@@ -25,7 +45,7 @@ interface RoleGuardProps {
  * The role is read from the session copy (safe here: a role is chosen
  * once at signup and never changes, so it cannot go stale).
  */
-export default function RoleGuard({ allow, redirectTo, message, action, children }: RoleGuardProps) {
+export function RoleGuard({ allow, redirectTo, message, action, children }: RoleGuardProps) {
   const { data: session, isPending } = useSession();
   const router = useRouter();
   const user = session?.user as { user_type?: string } | undefined;

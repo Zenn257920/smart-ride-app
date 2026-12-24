@@ -17,7 +17,7 @@ import {
   type RideLike,
 } from "./ride";
 import { MapPin, Navigation } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 export function UpcomingBookingCard({ booking }: { booking: BookingLike }) {
   const { t } = useLanguage();

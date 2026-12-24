@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { tripQuery, YANGON } from "@/features/maps/directions";
 import { useTripLocations } from "@/features/maps/use-trip-locations";
 
 let root: Root;
@@ -66,4 +67,27 @@ test("reports both missing fields when the typed lookup fails and the other is b
     missing: 'Pickup ("unknown") / Dropoff',
   });
   expect(lookup).toHaveBeenCalledTimes(1);
+});
+
+test("map taps fill pickup then dropoff and stop once both are selected", () => {
+  const map = () => form.mapProps("Picked on map");
+  expect(map()).toMatchObject({ center: YANGON, markers: [] });
+  act(() => map().onPick(pickup.lat, pickup.lng));
+  act(() => map().onPick(dropoff.lat, dropoff.lng));
+  act(() => map().onPick(0, 0));
+
+  expect(map().center).toEqual({ lat: pickup.lat, lng: pickup.lng });
+  expect(map().markers).toEqual([
+    { ...pickup, label: "Start: Picked on map", color: "green" },
+    { ...dropoff, label: "End: Picked on map", color: "dark" },
+  ]);
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+test("trip searches send both coordinate pairs and a UTC departure", () => {
+  const departure = new Date("2028-03-08T14:30:00+06:30");
+  expect(Object.fromEntries(tripQuery(pickup, dropoff, departure))).toEqual({
+    startLat: "16.83", startLng: "96.13", endLat: "16.77", endLng: "96.16",
+    departureTime: "2028-03-08T08:00:00.000Z",
+  });
 });

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizePhone } from "@/features/auth/phone";
 import { Car, Users, type LucideIcon } from "lucide-react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 
 type Step = "email" | "otp" | "details";
 

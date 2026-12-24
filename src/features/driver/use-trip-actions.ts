@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLanguage } from "@/shared/i18n/i18n";
+import { useLanguage } from "@/shared/i18n";
 import { apiFetch } from "@/shared/http";
 import type { RideLike } from "@/features/rides/ride";
 
